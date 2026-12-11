@@ -43,8 +43,6 @@ cd src-tauri
 cargo test
 ```
 
-Build the installer and publish a new version: see [docs/RELEASING.md](docs/RELEASING.md).
-
 ## Project layout
 
 - `src-tauri/src/engine.rs`: the sorting engine (plan, execute, undo) with tests
