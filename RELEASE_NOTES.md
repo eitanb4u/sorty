@@ -1,3 +1,1 @@
-- Your first version of Sorty: tidy any folder into neat category folders.
-- Custom categories, schedules that run even with the window closed, and a full history with Undo.
-- Sorty now updates itself safely. Every update is signed and checked.
+- A small test update to check that Sorty updates itself. Nothing else changed.
