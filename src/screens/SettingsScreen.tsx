@@ -24,7 +24,7 @@ function updateLine(u: UpdateStatus | null): string {
     case "downloading":
       return `Downloading Sorty ${u.version}… ${u.percent ?? 0}%`;
     case "ready":
-      return `Sorty ${u.version} is downloaded and ready.`;
+      return `Sorty ${u.version} is downloaded and ready.${u.notes ? ` What's new: ${u.notes}` : ""}`;
     case "upToDate":
       return `You have the newest version.${u.checkedAt ? ` Checked ${when(u.checkedAt)}.` : ""}`;
     case "failed":
@@ -104,7 +104,6 @@ export function SettingsScreen({ settings, onSettings, update, onUpdate, toast }
             </button>
           )}
         </Row>
-        {update?.state === "ready" && update.notes && <div className="update-notes">{update.notes}</div>}
         <Row index={3} title="Install updates automatically" hint="When Windows starts Sorty in the tray, a new version installs quietly in the background. Otherwise Sorty asks you to restart.">
           <Toggle label="Install updates automatically" checked={settings.autoUpdate} onChange={(autoUpdate) => onSettings({ ...settings, autoUpdate })} />
         </Row>
