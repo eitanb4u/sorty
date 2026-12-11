@@ -31,3 +31,6 @@ demo/
 Sorty-Setup.exe
 *.key
 *.key.password.txt
+
+# Private notes kept only on this PC
+docs/RELEASING.md

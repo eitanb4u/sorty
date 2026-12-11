@@ -1,6 +1,6 @@
 # Builds the Windows installer and creates a draft GitHub release.
 #
-# Runs when a version tag like v1.0.1 is pushed (see docs/RELEASING.md).
+# Runs when a version tag like v1.0.3 is pushed.
 # The release stays a draft until you press Publish on GitHub; only then do
 # installed copies of Sorty see the update.
 
