@@ -1,6 +1,6 @@
 [package]
 name = "sorty"
-version = "1.0.1"
+version = "1.0.2"
 description = "Sorty: tidy any folder in one click"
 authors = ["Eitan"]
 edition = "2024"
