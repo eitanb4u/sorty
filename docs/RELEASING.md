@@ -39,7 +39,9 @@ press Publish.
 
 4. Wait for the **Release** workflow on the repository's Actions tab
    (about 10 to 15 minutes).
-5. Open the draft release, check it, and press **Publish**.
+5. Open the draft release (pencil icon), check the four files, leave
+   **Release label** on **None** (not Pre-release), and press
+   **Publish release**. GitHub marks it as the latest release by itself.
 
 ## The update signing key
 
