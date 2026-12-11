@@ -8,7 +8,7 @@
    - `Sorty-Setup.exe`: the file people download (always the same name)
    - `Sorty_1.0.1_x64-setup.exe` and its `.sig`: the signed update
    - `latest.json`: tells installed copies which version is newest
-3. You open the draft on GitHub, write what's new, and press **Publish**.
+3. You open the draft on GitHub, check it, and press **Publish**.
 4. Installed copies of Sorty check
    `https://github.com/eitanb4u/sorty/releases/latest/download/latest.json`
    about 20 seconds after they start and every 6 hours. When they find a newer
