@@ -22,21 +22,24 @@ press Publish.
 
 ## Steps for a new version
 
-1. Change the version in three places (they must match):
+1. Write what's new in `RELEASE_NOTES.md`, one `- ` line per change. These
+   notes go on the release page and show in Sorty's Settings before people
+   update. (Editing the notes on GitHub later changes only the page, not what
+   Sorty shows.)
+2. Change the version in three places (they must match):
    - `package.json` → `"version"`
    - `src-tauri/tauri.conf.json` → `"version"`
    - `src-tauri/Cargo.toml` → `version`
-2. Commit and push, then tag and push the tag:
+3. Commit and push, then tag and push the tag:
 
    ```powershell
    git tag v1.0.1
    git push origin main --tags
    ```
 
-3. Wait for the **Release** workflow on the repository's Actions tab
+4. Wait for the **Release** workflow on the repository's Actions tab
    (about 10 to 15 minutes).
-4. Open the draft release, write the notes (these show in Sorty's Settings),
-   and press **Publish**.
+5. Open the draft release, check it, and press **Publish**.
 
 ## The update signing key
 
