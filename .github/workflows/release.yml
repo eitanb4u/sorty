@@ -40,6 +40,15 @@ jobs:
             throw "Tag ${{ github.ref_name }} doesn't match the app version $version in tauri.conf.json"
           }
 
+      # The notes in RELEASE_NOTES.md go on the release page and into
+      # latest.json, which is what Sorty shows in Settings before updating.
+      - name: Read the release notes
+        id: notes
+        shell: pwsh
+        run: |
+          $body = (Get-Content RELEASE_NOTES.md -Raw).Trim()
+          "body<<SORTY_NOTES_END`n$body`nSORTY_NOTES_END" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+
       - run: npm ci
 
       - name: Run the engine tests
@@ -54,11 +63,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Sorty __VERSION__
-          releaseBody: |
-            Download **Sorty-Setup.exe** below and run it. Already have Sorty? It updates itself.
-
-            ## What's new
-            - (write the changes here before publishing)
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: true
           prerelease: false
           updaterJsonPreferNsis: true

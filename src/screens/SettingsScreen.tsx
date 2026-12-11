@@ -13,6 +13,16 @@ interface Props {
   toast: (m: string) => void;
 }
 
+/** Release notes as plain sentences ("- item" lines, no markdown). */
+function plainNotes(notes: string): string {
+  return notes
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^\s*(?:[-*]|#+)\s*/, "").replace(/\*\*|__|`/g, "").trim())
+    .filter(Boolean)
+    .map((l) => (/[.!?]$/.test(l) ? l : `${l}.`))
+    .join(" ");
+}
+
 /** One line that says where updates stand. */
 function updateLine(u: UpdateStatus | null): string {
   if (!u) return "";
@@ -24,7 +34,7 @@ function updateLine(u: UpdateStatus | null): string {
     case "downloading":
       return `Downloading Sorty ${u.version}… ${u.percent ?? 0}%`;
     case "ready":
-      return `Sorty ${u.version} is downloaded and ready.${u.notes ? ` What's new: ${u.notes}` : ""}`;
+      return `Sorty ${u.version} is downloaded and ready.${u.notes ? ` What's new: ${plainNotes(u.notes)}` : ""}`;
     case "upToDate":
       return `You have the newest version.${u.checkedAt ? ` Checked ${when(u.checkedAt)}.` : ""}`;
     case "failed":
