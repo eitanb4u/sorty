@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sorty ad</title>
+<!--
+  The animated ad at the top of the README. A pure function of time:
+  window.render(t) draws the frame for t seconds (0..DURATION), and
+  t = DURATION looks exactly like t = 0, so the GIF loops seamlessly.
+  Open this file in a browser to watch it; render.js records it.
+-->
+<style>
+  @font-face { font-family: "Jakarta"; src: url(fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "Rubik"; src: url(fonts/rubik-hebrew-wght-normal.woff2) format("woff2"); font-weight: 300 900; unicode-range: U+0590-05FF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 720px; overflow: hidden; background: #0c0c0f; }
+  body { font-family: "Jakarta", "Rubik", "Segoe UI", sans-serif; color: #f4f4f7; }
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+  #glow { position: absolute; inset: 0; }
+  #cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+
+  /* The Downloads window */
+  #win { position: absolute; left: 56px; top: 80px; width: 640px; height: 560px; border-radius: 28px; background: #16161b; border: 1px solid rgba(255,255,255,0.07); box-shadow: 0 30px 80px rgba(0,0,0,0.45); overflow: hidden; }
+  #winbar { position: absolute; left: 0; right: 0; top: 0; height: 64px; display: flex; align-items: center; gap: 14px; padding: 0 22px; border-bottom: 1px solid rgba(255,255,255,0.07); }
+  #winbar .folder { width: 36px; height: 36px; border-radius: 11px; background: linear-gradient(135deg, #ffc35a, #ff9a3c); display: grid; place-items: center; }
+  #winbar .title { font-weight: 750; font-size: 22px; letter-spacing: -0.3px; }
+  #count { margin-left: auto; font-weight: 700; font-size: 16px; padding: 7px 14px; border-radius: 999px; }
+  .file { position: absolute; left: 0; top: 0; height: 46px; padding: 0 14px 0 8px; display: flex; align-items: center; gap: 10px; border-radius: 13px; background: #1f1f26; border: 1px solid rgba(255,255,255,0.08); font-size: 15px; font-weight: 600; white-space: nowrap; box-shadow: 0 8px 18px rgba(0,0,0,0.35); }
+  .file .ext { font-size: 11px; font-weight: 800; letter-spacing: 0.3px; color: #111; padding: 5px 6px; border-radius: 8px; min-width: 40px; text-align: center; }
+  #stamp { position: absolute; left: 320px; top: 312px; transform-origin: 50% 50%; padding: 14px 30px; border-radius: 20px; border: 5px solid #2fd06a; color: #2fd06a; font-weight: 800; font-size: 54px; letter-spacing: -1px; white-space: nowrap; background: rgba(12,12,15,0.85); }
+
+  /* Sorty's button and the mascots */
+  #btn { position: absolute; left: 820px; top: 318px; width: 320px; height: 92px; border-radius: 999px; background: #f4f4f7; color: #0b0b0f; display: flex; align-items: center; justify-content: center; gap: 14px; font-weight: 750; font-size: 32px; letter-spacing: -0.5px; box-shadow: 0 0 0 10px rgba(255,190,110,0.16), 0 24px 60px rgba(0,0,0,0.5); transform-origin: 50% 50%; }
+  #ripple { position: absolute; left: 980px; top: 364px; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.8); }
+  .slot { position: absolute; width: 120px; height: 150px; display: flex; flex-direction: column; align-items: center; }
+  .slot .m { width: 92px; height: 92px; transform-origin: 50% 70%; }
+  .slot .m svg { width: 100%; height: 100%; overflow: visible; }
+  .slot .label { margin-top: 6px; font-size: 16px; font-weight: 700; }
+  .slot .n { font-size: 14px; font-weight: 600; color: #9b9ba8; }
+  #brand { position: absolute; left: 772px; top: 92px; display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 30px; letter-spacing: -0.6px; }
+  #brand .m { width: 44px; height: 44px; }
+  #brand .m svg { width: 100%; height: 100%; overflow: visible; }
+
+  /* Cursor */
+  #cursor { position: absolute; left: 0; top: 0; width: 34px; height: 40px; transform-origin: 4px 4px; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.5)); }
+
+  /* End card */
+  #end { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: radial-gradient(900px 500px at 50% 42%, #23202f 0%, #0c0c0f 70%); }
+  #end .m { width: 200px; height: 200px; transform-origin: 50% 75%; }
+  #end .m svg { width: 100%; height: 100%; overflow: visible; }
+  #end .word { margin-top: 18px; font-size: 92px; font-weight: 800; letter-spacing: -3px; line-height: 1; }
+  #end .tag { margin-top: 14px; font-size: 32px; font-weight: 600; color: #d4d4dc; letter-spacing: -0.4px; }
+  #end .small { margin-top: 26px; font-size: 20px; font-weight: 600; color: #9b9ba8; display: flex; gap: 12px; align-items: center; }
+  #end .pill { padding: 8px 16px; border-radius: 999px; background: #1f1f26; border: 1px solid rgba(255,255,255,0.08); color: #f4f4f7; }
+  #fade { position: absolute; inset: 0; background: #0c0c0f; pointer-events: none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="glow"></div>
+  <div id="cam">
+    <div id="win">
+      <div id="winbar">
+        <div class="folder"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3a2200" stroke-width="2.2" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+        <div class="title">Downloads</div>
+        <div id="count"></div>
+      </div>
+      <div id="files"></div>
+      <div id="stamp">All tidy ✨</div>
+    </div>
+    <div id="brand"><div class="m" data-mascot="Sorty"></div>Sorty</div>
+    <div id="btn"><svg width="30" height="30" viewBox="0 0 24 24" fill="#0b0b0f"><path d="M10 2l1.8 5.2L17 9l-5.2 1.8L10 16l-1.8-5.2L3 9l5.2-1.8z"/><path d="M18.5 13l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg>Clean up</div>
+    <div id="ripple"></div>
+    <div id="slots"></div>
+  </div>
+  <svg id="cursor" viewBox="0 0 34 40"><path d="M4 3 L4 31 L11.5 24.5 L16.5 36 L21.5 33.8 L16.6 22.6 L26.5 22.2 Z" fill="#fff" stroke="#111" stroke-width="2.2" stroke-linejoin="round"/></svg>
+  <div id="end">
+    <div class="m" data-mascot="Sorty"></div>
+    <div class="word">Sorty</div>
+    <div class="tag">Tidy any folder in one click.</div>
+    <div class="small"><span class="pill">Free for Windows</span><span class="pill">English &amp; עברית</span><span class="pill">Open source</span></div>
+  </div>
+  <div id="fade"></div>
+</div>
+
+<script src="mascots.js"></script>
+<script>
+const DURATION = 13;
+
+// ---- helpers ------------------------------------------------------------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const lerp = (a, b, k) => a + (b - a) * k;
+const easeOut = (k) => 1 - Math.pow(1 - k, 3);
+const easeInOut = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const back = (k) => { const c = 1.9; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+// A quick bump 0 → 1 → 0 over `len` seconds starting at `a`.
+const bump = (t, a, len) => { const k = seg(t, a, a + len); return k <= 0 || k >= 1 ? 0 : Math.sin(Math.PI * k); };
+const TAU = Math.PI * 2;
+// Loops every DURATION/n seconds, so t = 0 and t = DURATION match.
+const wave = (t, n, phase = 0) => Math.sin(TAU * (n * t / DURATION) + phase);
+
+// Each mascot needs its own ids when it appears more than once.
+let uid = 0;
+function mascot(name) {
+  const svg = window.MASCOTS[name];
+  const s = `m${uid++}`;
+  return svg.replace(/id="([^"]+)"/g, `id="$1${s}"`).replace(/url\(#([^)]+)\)/g, `url(#$1${s})`).replace(/href="#([^"]+)"/g, `href="#$1${s}"`);
+}
+document.querySelectorAll("[data-mascot]").forEach((el) => (el.innerHTML = mascot(el.dataset.mascot)));
+
+// ---- cast ---------------------------------------------------------------
+const CATS = [
+  { id: "Images", color: "#FF8AD8" },
+  { id: "PDFs", color: "#FF8A5C" },
+  { id: "Documents", color: "#7BE38F" },
+  { id: "Videos", color: "#5EB8FF" },
+  { id: "Audio", color: "#B59BFF" },
+  { id: "Archives", color: "#FFB24A" },
+  { id: "Installers", color: "#3FE0C0" },
+  { id: "Code", color: "#7C8CFF" },
+];
+const catOf = Object.fromEntries(CATS.map((c, i) => [c.id, i]));
+
+// name, category, x, y, rotation (in the window)
+const FILES = [
+  ["IMG_2041.HEIC", "Images", 30, 92, -6],
+  ["invoice-march.pdf", "PDFs", 250, 84, 4],
+  ["CV_final_v3.docx", "Documents", 404, 150, -3],
+  ["birthday.mov", "Videos", 52, 170, 5],
+  ["song.mp3", "Audio", 238, 196, -8],
+  ["photos.zip", "Archives", 420, 236, 7],
+  ["setup.exe", "Installers", 34, 262, -4],
+  ["script.py", "Code", 196, 288, 6],
+  ["beach.jpg", "Images", 352, 322, -5],
+  ["budget.xlsx", "Documents", 80, 352, 3],
+  ["ticket.pdf", "PDFs", 266, 388, -7],
+  ["clip.mp4", "Videos", 440, 410, 4],
+  ["voice-note.m4a", "Audio", 40, 436, -3],
+  ["app.msi", "Installers", 232, 462, 6],
+  ["screenshot.png", "Images", 420, 488, -6],
+  ["notes.txt", "Documents", 96, 500, 2],
+].map(([name, cat, x, y, r], i) => ({ name, cat, x, y: y - 6, r, i }));
+
+const extOf = (n) => n.split(".").pop().toUpperCase();
+const filesEl = document.getElementById("files");
+FILES.forEach((f) => {
+  const el = document.createElement("div");
+  el.className = "file";
+  el.innerHTML = `<span class="ext" style="background:${CATS[catOf[f.cat]].color}">${extOf(f.name)}</span>${f.name}`;
+  // Files live in the camera layer so they can fly out of the window.
+  document.getElementById("cam").appendChild(el);
+  f.el = el;
+});
+
+// Mascot slots: 4 x 2 grid on the right.
+const slotsEl = document.getElementById("slots");
+CATS.forEach((c, i) => {
+  const col = i % 4, row = Math.floor(i / 4);
+  c.x = 760 + col * 120;
+  c.y = 218 + row * 196;
+  const el = document.createElement("div");
+  el.className = "slot";
+  el.style.left = c.x + "px";
+  el.style.top = c.y + "px";
+  el.innerHTML = `<div class="m">${mascot(c.id)}</div><div class="label">${c.id}</div><div class="n"></div>`;
+  slotsEl.appendChild(el);
+  c.el = el;
+  c.m = el.querySelector(".m");
+  c.n = el.querySelector(".n");
+});
+
+// ---- timeline (seconds) -------------------------------------------------
+const T_DROP = 0.15;      // one more download lands on the pile
+const T_BTN = 1.3;        // Sorty's button appears
+const T_CLICK = 2.7;      // the click
+const T_POP = 2.95;       // mascots pop in
+const T_FLY = 3.55;       // first file takes off
+const GAP = 0.27;         // between files
+const FLIGHT = 0.62;
+const T_STAMP = T_FLY + GAP * (FILES.length - 1) + FLIGHT + 0.25;
+const T_END = T_STAMP + 1.35;   // end card
+const T_BACK = DURATION - 0.45; // back to the first frame (hidden by a dip to dark)
+
+FILES.forEach((f) => (f.t0 = T_FLY + GAP * f.i));
+// The window's top-left corner, used to place files.
+const WX = 56, WY = 80;
+
+const $ = (id) => document.getElementById(id);
+
+window.render = function (t) {
+  t = ((t % DURATION) + DURATION) % DURATION;
+
+  // Background glow drifts in a loop.
+  // Kept still: a moving background makes the GIF several times bigger.
+  const gx = 50, gy = 40;
+  $("glow").style.background = `radial-gradient(700px 420px at ${gx}% ${gy}%, rgba(255,160,80,0.13), transparent 70%), radial-gradient(600px 400px at ${100 - gx}% ${100 - gy}%, rgba(120,110,255,0.13), transparent 70%)`;
+
+  // Camera: punch-ins and shakes on the big beats.
+  const punch = 0.045 * bump(t, T_CLICK, 0.35) + 0.035 * bump(t, T_STAMP, 0.4);
+  const shake = 6 * (bump(t, T_CLICK, 0.25) + bump(t, T_STAMP, 0.3));
+  const sx = shake * Math.sin(t * 90), sy = shake * Math.cos(t * 75);
+  $("cam").style.transform = `translate(${sx}px, ${sy}px) scale(${1 + punch})`;
+
+  // Files: jiggle in the pile, then fly to their mascot.
+  let left = 0;
+  const arrived = CATS.map(() => 0);
+  FILES.forEach((f) => {
+    const c = CATS[catOf[f.cat]];
+    const k = seg(t, f.t0, f.t0 + FLIGHT);
+    const jx = 2.2 * wave(t, 12, f.i * 1.7), jy = 1.8 * wave(t, 10, f.i * 2.3);
+    const jr = 1.6 * wave(t, 8, f.i);
+    let x = WX + f.x + jx, y = WY + f.y + jy, r = f.r + jr, s = 1, o = 1;
+    // The last file drops into the pile at the start (and is there at the end).
+    const dropped = f.i !== 0 || (t >= T_DROP && t < T_BACK);
+    if (f.i === 0 && t < T_DROP + 0.45) {
+      const d = easeOut(seg(t, T_DROP, T_DROP + 0.45));
+      y = lerp(WY - 70, y, d);
+      o = d;
+    }
+    if (k > 0) {
+      const e = easeInOut(k);
+      const tx = c.x + 60 - 60, ty = c.y + 36;
+      const lift = -140 - (f.i % 3) * 30;
+      const bx = lerp(x, tx, 0.5), by = Math.min(y, ty) + lift;
+      x = (1 - e) * (1 - e) * x + 2 * (1 - e) * e * bx + e * e * tx;
+      y = (1 - e) * (1 - e) * y + 2 * (1 - e) * e * by + e * e * ty;
+      r = lerp(r, r + 360 * (f.i % 2 ? 1 : -1) * 0.25, e);
+      s = lerp(1, 0.35, e);
+      o = 1 - seg(k, 0.82, 1);
+    }
+    if (k >= 1) arrived[catOf[f.cat]]++;
+    else if (dropped) left++;
+    // The end fade brings the pile back for the loop.
+    if (t >= T_BACK) { x = WX + f.x + jx; y = WY + f.y + jy; r = f.r + jr; s = 1; o = f.i === 0 ? 0 : 1; }
+    f.el.style.transform = `translate(${x}px, ${y}px) rotate(${r}deg) scale(${s})`;
+    f.el.style.opacity = o;
+    f.el.style.zIndex = k > 0 && k < 1 ? 50 : 10;
+  });
+  if (t >= T_BACK) left = FILES.length - 1;
+
+  // Counter pill in the window bar.
+  const count = $("count");
+  if (left > 0) {
+    count.textContent = `${left} files · what a mess`;
+    count.style.background = "rgba(255,90,90,0.16)";
+    count.style.color = "#ff8080";
+  } else {
+    count.textContent = "0 files left";
+    count.style.background = "rgba(47,208,106,0.16)";
+    count.style.color = "#2fd06a";
+  }
+
+  // Sorty's button: slides in, gets clicked, then makes room for the mascots.
+  const bin = back(seg(t, T_BTN, T_BTN + 0.5));
+  const bout = easeInOut(seg(t, T_POP - 0.1, T_POP + 0.25));
+  const press = 1 - 0.07 * bump(t, T_CLICK - 0.05, 0.22);
+  const btnScale = (t < T_POP ? bin : 1 - bout) * press;
+  $("btn").style.transform = `scale(${Math.max(0, btnScale)})`;
+  $("btn").style.opacity = t < T_BTN ? 0 : 1 - bout;
+
+  // Click ripple.
+  const rk = seg(t, T_CLICK, T_CLICK + 0.55);
+  $("ripple").style.opacity = rk > 0 && rk < 1 ? 1 - rk : 0;
+  $("ripple").style.transform = `scale(${1 + rk * 30})`;
+
+  // Cursor: glides to the button, clicks, glides away.
+  const c1 = easeInOut(seg(t, T_BTN + 0.3, T_CLICK - 0.1));
+  const c2 = easeInOut(seg(t, T_CLICK + 0.35, T_CLICK + 1.1));
+  const cx = lerp(lerp(1180, 1010, c1), 1230, c2), cy = lerp(lerp(640, 372, c1), 700, c2);
+  const cs = 1 - 0.18 * bump(t, T_CLICK - 0.05, 0.22);
+  const cur = $("cursor");
+  cur.style.transform = `translate(${cx}px, ${cy}px) scale(${cs})`;
+  cur.style.opacity = t > T_BTN + 0.2 && t < T_CLICK + 1.1 ? 1 : 0;
+
+  // Mascots pop in one by one and bounce when a file lands.
+  CATS.forEach((c, i) => {
+    const p = back(seg(t, T_POP + i * 0.06, T_POP + i * 0.06 + 0.45));
+    let hop = 0;
+    FILES.forEach((f) => { if (f.cat === c.id) hop = Math.max(hop, bump(t, f.t0 + FLIGHT - 0.05, 0.3)); });
+    const idle = 3 * wave(t, 6, i * 0.9);
+    const shown = t >= T_POP && t < T_END + 0.4;
+    c.el.style.opacity = shown ? clamp(p * 1.4) : 0;
+    c.el.style.transform = `translateY(${-hop * 16 + idle * clamp(p)}px) scale(${shown ? p : 0})`;
+    c.m.style.transform = `scale(${1 + 0.12 * hop})`;
+    c.n.textContent = arrived[i] === 1 ? "1 file" : `${arrived[i]} files`;
+  });
+
+  // "All tidy" stamp slams onto the empty window.
+  const st = seg(t, T_STAMP, T_STAMP + 0.22);
+  const stamp = $("stamp");
+  stamp.style.opacity = t >= T_STAMP && t < T_END ? 1 : 0;
+  stamp.style.transform = `translate(-50%, -50%) rotate(-8deg) scale(${lerp(2.6, 1, easeOut(st))})`;
+
+  // End card, then fade back to the first frame for the loop.
+  const e = easeOut(seg(t, T_END, T_END + 0.45));
+  const end = $("end");
+  end.style.opacity = t >= T_BACK ? 0 : e;
+  end.querySelector(".m").style.transform = `translateY(${(1 - back(seg(t, T_END + 0.05, T_END + 0.6))) * 60 + 4 * wave(t, 4)}px) scale(${0.6 + 0.4 * back(seg(t, T_END + 0.05, T_END + 0.6))})`;
+  end.querySelectorAll(".word, .tag, .small").forEach((el, i) => {
+    const k = easeOut(seg(t, T_END + 0.2 + i * 0.12, T_END + 0.65 + i * 0.12));
+    el.style.opacity = k;
+    el.style.transform = `translateY(${(1 - k) * 24}px)`;
+  });
+  // A short dip to dark hides the jump from the end card back to the pile.
+  const f1 = bump(t, T_BACK - 0.3, 0.6);
+  $("fade").style.opacity = f1;
+};
+
+window.DURATION = DURATION;
+// Watching in a browser: play in real time.
+if (!/render=manual/.test(location.search)) {
+  const start = performance.now();
+  const loop = () => { window.render(((performance.now() - start) / 1000) % DURATION); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+} else {
+  window.render(0);
+}
+</script>
+</body>
+</html>

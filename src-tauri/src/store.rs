@@ -2,7 +2,7 @@
 //! (%APPDATA%\com.sorty.app on Windows).
 
 use crate::engine::{RunReport, SortRules};
-use crate::i18n::Lang;
+use crate::i18n::{Lang, LangChoice};
 use crate::scheduler::{Schedule, ScheduleState};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::HashMap;
@@ -41,6 +41,8 @@ pub struct Settings {
     /// Sorty spoke Hebrew have English names.
     #[serde(default)]
     pub folders_lang: Lang,
+    /// The language picked in Settings: like Windows, English or Hebrew.
+    pub language: LangChoice,
 }
 
 impl Default for Settings {
@@ -55,6 +57,7 @@ impl Default for Settings {
             tray_hint_shown: false,
             auto_update: true,
             folders_lang: crate::i18n::lang(),
+            language: LangChoice::System,
         }
     }
 }

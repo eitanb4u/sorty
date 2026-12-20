@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
 import { useState, type ReactNode } from "react";
-import { api, type Settings, type SubfolderMode, type Theme, type UnknownMode, type UpdateStatus } from "../lib/api";
+import { api, type LanguageChoice, type Settings, type SubfolderMode, type Theme, type UnknownMode, type UpdateStatus } from "../lib/api";
 import { Segmented, Toggle, bouncy } from "../components/ui";
 import { installUpdate } from "../components/UpdateCard";
 import { when } from "../lib/time";
@@ -81,6 +81,28 @@ export function SettingsScreen({ settings, onSettings, update, onUpdate, toast }
               { value: "system", label: t("System", "מערכת") },
               { value: "light", label: t("Light", "בהיר") },
               { value: "dark", label: t("Dark", "כהה") },
+            ]}
+          />
+        </Row>
+        <Row
+          index={1}
+          title={t("Language", "שפה")}
+          hint={t("\u201cLike Windows\u201d uses the language Windows is in.", "״כמו Windows״ משתמשת בשפה של Windows.")}
+        >
+          <Segmented<LanguageChoice>
+            layoutId="language"
+            value={settings.language}
+            onChange={(language) =>
+              // Saved first, then the window reopens in the new language.
+              api
+                .saveSettings({ ...settings, language })
+                .then(() => window.location.reload())
+                .catch((e) => toast(t(`Couldn't save: ${e}`, `השמירה לא הצליחה: ${e}`)))
+            }
+            options={[
+              { value: "system", label: t("Like Windows", "כמו Windows") },
+              { value: "en", label: "English" },
+              { value: "he", label: "עברית" },
             ]}
           />
         </Row>

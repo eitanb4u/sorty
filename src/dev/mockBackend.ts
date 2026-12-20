@@ -11,7 +11,9 @@ const FOLDER = "C:\\Users\\demo\\Downloads";
 // ?lang=he shows Sorty in Hebrew. ?switch shows the one-time "rename your
 // folders" screen (folders still in English, app in Hebrew).
 const params = new URLSearchParams(location.search);
-const LANG = params.get("lang") === "he" ? "he" : "en";
+// A language picked in Settings wins until the tab closes.
+const PICKED = sessionStorage.getItem("mockLang");
+const LANG = (PICKED === "en" || PICKED === "he" ? PICKED : params.get("lang")) === "he" ? "he" : "en";
 const SWITCH = params.has("switch");
 const HE = LANG === "he" && !SWITCH;
 const HE_NAMES: Record<string, string> = {
@@ -197,6 +199,7 @@ export async function installMockBackend() {
     trayHintShown: false,
     autoUpdate: true,
     foldersLang: HE ? "he" : "en",
+    language: PICKED === "en" || PICKED === "he" ? PICKED : "system",
   };
   mockIPC(async (cmd, args) => {
     const a = args as Record<string, unknown>;
@@ -224,6 +227,8 @@ export async function installMockBackend() {
         return { done: 5, failed: [], summary: say("All set.", "הכול מוכן.") };
       case "save_settings":
         settings = a.settings as Settings;
+        if (settings.language === "system") sessionStorage.removeItem("mockLang");
+        else sessionStorage.setItem("mockLang", settings.language);
         return null;
       case "scan_folder":
         await new Promise((r) => setTimeout(r, 120));
@@ -276,6 +281,8 @@ export async function installMockBackend() {
       }
         return { restored: files.length + 1, problems: [] };
       case "update_status":
+        // ?clean: no update waiting, as in the README screenshots.
+        if (params.has("clean")) return { state: "upToDate", current: "1.0.4", version: null, notes: null, percent: null, message: null, checkedAt: Date.now() };
         return { state: "ready", current: "1.0.0", version: "1.0.1", notes: "Faster scans and a few fixes.", percent: 100, message: null, checkedAt: Date.now() };
       case "check_for_update":
         await new Promise((r) => setTimeout(r, 700));

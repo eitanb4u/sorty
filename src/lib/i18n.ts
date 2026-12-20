@@ -1,9 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 
 /**
- * Sorty speaks English or Hebrew, following the Windows display language
- * (the Rust side reads it). The language is set once, before the first
- * screen draws, and doesn't change while Sorty runs.
+ * Sorty speaks English or Hebrew: the language picked in Settings, or by
+ * default the Windows display language (the Rust side works it out). It is
+ * read before the first screen draws; changing it reloads the window.
  */
 export type Lang = "en" | "he";
 

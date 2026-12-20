@@ -1,2 +1,2 @@
-- Sorty now speaks Hebrew. On Hebrew Windows the whole app, the tray menu, notifications and the installer are in Hebrew, right to left.
-- Sorty's folders can get Hebrew names too. Sorty asks once before renaming them, and Undo in History keeps working.
+- Pick Sorty's language in Settings: like Windows, English or Hebrew. It switches right away.
+- When the language changes, Sorty offers to rename its folders to match, and Undo in History keeps working.

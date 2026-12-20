@@ -63,10 +63,22 @@ fn get_settings(app: AppHandle) -> Settings {
 #[tauri::command]
 fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     engine::validate_rules(&settings.rules)?;
-    let before = store::load_settings(&app).start_with_windows;
+    let before = store::load_settings(&app);
     store::save_settings(&app, &settings)?;
-    if before != settings.start_with_windows {
+    if before.start_with_windows != settings.start_with_windows {
         apply_autostart(&app, settings.start_with_windows);
+    }
+    if before.language != settings.language {
+        // The window reloads itself in the new language. The tray menu
+        // follows here, and folder names switch at once when no folder on
+        // disk has them yet (otherwise the window asks first).
+        i18n::apply(settings.language);
+        if let Some(tray) = app.tray_by_id("sorty") {
+            if let Ok(menu) = tray_menu(&app) {
+                let _ = tray.set_menu(Some(menu));
+            }
+        }
+        switch_names_quietly(&app);
     }
     Ok(())
 }
@@ -77,7 +89,7 @@ fn default_rules(app: AppHandle) -> engine::SortRules {
     engine::SortRules::for_lang(store::load_settings(&app).folders_lang)
 }
 
-/// "en" or "he": the language Windows shows its menus in.
+/// "en" or "he": the language Sorty speaks now.
 #[tauri::command]
 fn app_language() -> &'static str {
     i18n::lang().code()
@@ -505,7 +517,7 @@ fn show_main(app: &AppHandle) {
     }
 }
 
-fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(app, "open", t("Open Sorty", "פתיחת Sorty"), true, None::<&str>)?;
     let quit = MenuItem::with_id(
         app,
@@ -514,7 +526,11 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
+    Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])
+}
+
+fn build_tray(app: &AppHandle) -> tauri::Result<()> {
+    let menu = tray_menu(app)?;
     let mut tray = TrayIconBuilder::with_id("sorty")
         .tooltip("Sorty")
         .menu(&menu)
@@ -556,6 +572,7 @@ pub fn run() {
         .manage(updates::Updates::default())
         .setup(|app| {
             let handle = app.handle().clone();
+            i18n::apply(store::load_settings(&handle).language);
             switch_names_quietly(&handle);
             build_tray(&handle)?;
 

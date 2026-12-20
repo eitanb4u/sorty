@@ -1,8 +1,9 @@
-//! Sorty speaks English or Hebrew. The language follows the Windows display
-//! language: Hebrew Windows gets Hebrew, anything else gets English.
+//! Sorty speaks English or Hebrew. By default the language follows the
+//! Windows display language (Hebrew Windows gets Hebrew, anything else gets
+//! English); in Settings it can be set to English or Hebrew instead.
 
 use serde::{Deserialize, Serialize};
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
 #[serde(rename_all = "camelCase")]
@@ -21,14 +22,50 @@ impl Lang {
     }
 }
 
-/// The app's language, read from Windows once.
+/// The language picked in Settings.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum LangChoice {
+    /// Follow the Windows display language.
+    #[default]
+    System,
+    En,
+    He,
+}
+
+/// 0 until the language is known, then 1 for English and 2 for Hebrew.
+static CURRENT: AtomicU8 = AtomicU8::new(0);
+
+fn store(l: Lang) {
+    CURRENT.store(if l == Lang::He { 2 } else { 1 }, Ordering::Relaxed);
+}
+
+/// The app's language now.
 pub fn lang() -> Lang {
     // Tests always run in English, whatever the PC's language.
     if cfg!(test) {
         return Lang::En;
     }
-    static LANG: OnceLock<Lang> = OnceLock::new();
-    *LANG.get_or_init(detect)
+    match CURRENT.load(Ordering::Relaxed) {
+        1 => Lang::En,
+        2 => Lang::He,
+        _ => {
+            let l = detect();
+            store(l);
+            l
+        }
+    }
+}
+
+/// Use the language picked in Settings, and return it.
+pub fn apply(choice: LangChoice) -> Lang {
+    let l = match choice {
+        LangChoice::System => detect(),
+        LangChoice::En => Lang::En,
+        LangChoice::He => Lang::He,
+    };
+    store(l);
+    lang()
 }
 
 /// True when Sorty speaks Hebrew.

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Sorty banner</title>
+<!-- The banner at the top of the README. render.cjs saves it as banner.png. -->
+<style>
+  @font-face { font-family: "Jakarta"; src: url(fonts/plus-jakarta-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 200 800; }
+  @font-face { font-family: "Rubik"; src: url(fonts/rubik-hebrew-wght-normal.woff2) format("woff2"); font-weight: 300 900; unicode-range: U+0590-05FF; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 640px; overflow: hidden; }
+  body {
+    font-family: "Jakarta", "Rubik", "Segoe UI", sans-serif; color: #f4f4f7;
+    background:
+      radial-gradient(620px 420px at 18% 30%, rgba(255,160,80,0.16), transparent 70%),
+      radial-gradient(700px 480px at 85% 80%, rgba(120,110,255,0.20), transparent 70%),
+      #0c0c0f;
+    position: relative;
+  }
+  .text { position: absolute; left: 80px; top: 0; bottom: 0; width: 520px; display: flex; flex-direction: column; justify-content: center; }
+  .brand { display: flex; align-items: center; gap: 18px; }
+  .brand .m { width: 84px; height: 84px; }
+  .m svg { width: 100%; height: 100%; overflow: visible; }
+  .word { font-size: 96px; font-weight: 800; letter-spacing: -3.5px; line-height: 1; }
+  .tag { margin-top: 26px; font-size: 44px; font-weight: 750; letter-spacing: -1.2px; line-height: 1.12; }
+  .sub { margin-top: 18px; font-size: 21px; font-weight: 500; color: #a8a8b4; line-height: 1.45; }
+  .pills { margin-top: 28px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .pill { padding: 9px 16px; border-radius: 999px; background: #1f1f26; border: 1px solid rgba(255,255,255,0.09); font-size: 17px; font-weight: 650; }
+  .shot { position: absolute; left: 660px; top: 92px; width: 720px; border-radius: 22px; overflow: hidden; box-shadow: 0 40px 100px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.08); transform: rotate(-3deg); }
+  .shot img { display: block; width: 100%; }
+  .float { position: absolute; width: 92px; height: 92px; filter: drop-shadow(0 16px 20px rgba(0,0,0,0.45)); }
+</style>
+</head>
+<body>
+  <div class="shot"><img src="../en-home.jpg" /></div>
+  <div class="float m" data-mascot="Images" style="left: 610px; top: 456px; transform: rotate(-10deg)"></div>
+  <div class="float m" data-mascot="PDFs" style="left: 1160px; top: 40px; width: 80px; height: 80px; transform: rotate(8deg)"></div>
+  <div class="float m" data-mascot="Videos" style="left: 1150px; top: 520px; width: 84px; height: 84px"></div>
+  <div class="text">
+    <div class="brand"><div class="m" data-mascot="Sorty"></div><div class="word">Sorty</div></div>
+    <div class="tag">Tidy any folder<br />in one click.</div>
+    <div class="sub">Every file goes into a neat folder for its kind, with friendly blob mascots cheering it home.</div>
+    <div class="pills"><span class="pill">Free for Windows</span><span class="pill">English &amp; עברית</span><span class="pill">Open source</span></div>
+  </div>
+<script src="mascots.js"></script>
+<script>
+  let uid = 0;
+  document.querySelectorAll("[data-mascot]").forEach((el) => {
+    const s = `b${uid++}`;
+    el.innerHTML = window.MASCOTS[el.dataset.mascot].replace(/id="([^"]+)"/g, `id="$1${s}"`).replace(/url\(#([^)]+)\)/g, `url(#$1${s})`);
+  });
+</script>
+</body>
+</html>

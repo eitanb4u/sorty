@@ -64,7 +64,12 @@ export interface Settings {
   autoUpdate: boolean;
   /** The language Sorty's own folder names are in. */
   foldersLang: "en" | "he";
+  /** The language picked in Settings. */
+  language: LanguageChoice;
 }
+
+/** "system" follows the Windows display language. */
+export type LanguageChoice = "system" | "en" | "he";
 
 /** One folder that gets its name in the new language. */
 export interface FolderRename {
