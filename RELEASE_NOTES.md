@@ -1,3 +1,2 @@
-- The first public version of Sorty: tidy any folder into neat category folders.
-- Custom categories, schedules that run even with the window closed, and a full history with Undo.
-- Sorty updates itself safely. Every update is signed and checked.
+- Sorty now speaks Hebrew. On Hebrew Windows the whole app, the tray menu, notifications and the installer are in Hebrew, right to left.
+- Sorty's folders can get Hebrew names too. Sorty asks once before renaming them, and Undo in History keeps working.
