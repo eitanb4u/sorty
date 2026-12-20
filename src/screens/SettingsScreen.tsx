@@ -4,6 +4,7 @@ import { api, type Settings, type SubfolderMode, type Theme, type UnknownMode, t
 import { Segmented, Toggle, bouncy } from "../components/ui";
 import { installUpdate } from "../components/UpdateCard";
 import { when } from "../lib/time";
+import { iso, t } from "../lib/i18n";
 
 interface Props {
   settings: Settings;
@@ -28,19 +29,22 @@ function updateLine(u: UpdateStatus | null): string {
   if (!u) return "";
   switch (u.state) {
     case "dev":
-      return "Updates work in the installed app, not in this test build.";
+      return t("Updates work in the installed app, not in this test build.", "עדכונים עובדים באפליקציה המותקנת, לא בגרסת הבדיקה הזו.");
     case "checking":
-      return "Checking for a new version…";
+      return t("Checking for a new version…", "בודקים אם יש גרסה חדשה…");
     case "downloading":
-      return `Downloading Sorty ${u.version}… ${u.percent ?? 0}%`;
+      return t(`Downloading Sorty ${u.version}… ${u.percent ?? 0}%`, `מורידים את Sorty ${u.version}… ${u.percent ?? 0}%`);
     case "ready":
-      return `Sorty ${u.version} is downloaded and ready.${u.notes ? ` What's new: ${plainNotes(u.notes)}` : ""}`;
+      return (
+        t(`Sorty ${u.version} is downloaded and ready.`, `‏Sorty ${u.version} הורדה ומוכנה.`) +
+        (u.notes ? t(` What's new: ${plainNotes(u.notes)}`, ` מה חדש: ${plainNotes(u.notes)}`) : "")
+      );
     case "upToDate":
-      return `You have the newest version.${u.checkedAt ? ` Checked ${when(u.checkedAt)}.` : ""}`;
+      return t("You have the newest version.", "יש לכם את הגרסה החדשה ביותר.") + (u.checkedAt ? t(` Checked ${when(u.checkedAt)}.`, ` נבדק ${when(u.checkedAt)}.`) : "");
     case "failed":
-      return u.message ?? "Couldn't check for updates.";
+      return u.message ?? t("Couldn't check for updates.", "לא הצלחנו לבדוק אם יש עדכונים.");
     default:
-      return "Sorty checks for new versions on its own every few hours.";
+      return t("Sorty checks for new versions on its own every few hours.", "‏Sorty בודקת בעצמה אם יש גרסה חדשה כל כמה שעות.");
   }
 }
 
@@ -64,33 +68,40 @@ export function SettingsScreen({ settings, onSettings, update, onUpdate, toast }
 
   return (
     <div className="page">
-      <h1 className="page-title">Settings</h1>
+      <h1 className="page-title">{t("Settings", "הגדרות")}</h1>
 
       <div className="card settings-group">
-        <div className="group-label">Look</div>
-        <Row index={0} title="Theme" hint="System follows your Windows setting.">
+        <div className="group-label">{t("Look", "מראה")}</div>
+        <Row index={0} title={t("Theme", "ערכת נושא")} hint={t("System follows your Windows setting.", "״מערכת״ עוקבת אחרי ההגדרה של Windows.")}>
           <Segmented<Theme>
             layoutId="theme"
             value={settings.theme}
             onChange={(theme) => onSettings({ ...settings, theme })}
             options={[
-              { value: "system", label: "System" },
-              { value: "light", label: "Light" },
-              { value: "dark", label: "Dark" },
+              { value: "system", label: t("System", "מערכת") },
+              { value: "light", label: t("Light", "בהיר") },
+              { value: "dark", label: t("Dark", "כהה") },
             ]}
           />
         </Row>
       </div>
 
       <div className="card settings-group">
-        <div className="group-label">Startup</div>
-        <Row index={1} title="Start with Windows" hint="Sorty waits quietly in the tray so your schedules always run. Closing the window keeps it there; quit from the tray icon.">
-          <Toggle label="Start with Windows" checked={settings.startWithWindows} onChange={(startWithWindows) => onSettings({ ...settings, startWithWindows })} />
+        <div className="group-label">{t("Startup", "הפעלה")}</div>
+        <Row
+          index={1}
+          title={t("Start with Windows", "הפעלה עם Windows")}
+          hint={t(
+            "Sorty waits quietly in the tray so your schedules always run. Closing the window keeps it there; quit from the tray icon.",
+            "‏Sorty מחכה בשקט באזור ההודעות כדי שהתזמונים תמיד ירוצו. סגירת החלון משאירה אותה שם; יוצאים דרך הסמל שלה.",
+          )}
+        >
+          <Toggle label={t("Start with Windows", "הפעלה עם Windows")} checked={settings.startWithWindows} onChange={(startWithWindows) => onSettings({ ...settings, startWithWindows })} />
         </Row>
       </div>
 
       <div className="card settings-group">
-        <div className="group-label">Updates</div>
+        <div className="group-label">{t("Updates", "עדכונים")}</div>
         <Row index={2} title={`Sorty ${update?.current ?? ""}`} hint={updateLine(update)}>
           {update?.state === "ready" ? (
             <button
@@ -102,7 +113,7 @@ export function SettingsScreen({ settings, onSettings, update, onUpdate, toast }
                 setRestarting(false);
               }}
             >
-              {restarting ? "Restarting…" : "Restart to update"}
+              {restarting ? t("Restarting…", "מפעילים מחדש…") : t("Restart to update", "הפעלה מחדש לעדכון")}
             </button>
           ) : (
             <button
@@ -110,60 +121,79 @@ export function SettingsScreen({ settings, onSettings, update, onUpdate, toast }
               disabled={working || update?.state === "dev"}
               onClick={() => api.checkForUpdate().then(onUpdate).catch((e) => toast(String(e)))}
             >
-              {working ? "Checking…" : "Check now"}
+              {working ? t("Checking…", "בודקים…") : t("Check now", "בדיקה עכשיו")}
             </button>
           )}
         </Row>
-        <Row index={3} title="Install updates automatically" hint="When Windows starts Sorty in the tray, a new version installs quietly in the background. Otherwise Sorty asks you to restart.">
-          <Toggle label="Install updates automatically" checked={settings.autoUpdate} onChange={(autoUpdate) => onSettings({ ...settings, autoUpdate })} />
+        <Row
+          index={3}
+          title={t("Install updates automatically", "התקנת עדכונים אוטומטית")}
+          hint={t(
+            "When Windows starts Sorty in the tray, a new version installs quietly in the background. Otherwise Sorty asks you to restart.",
+            "כש־Windows מפעילה את Sorty באזור ההודעות, גרסה חדשה מותקנת בשקט ברקע. אחרת Sorty מבקשת להפעיל אותה מחדש.",
+          )}
+        >
+          <Toggle label={t("Install updates automatically", "התקנת עדכונים אוטומטית")} checked={settings.autoUpdate} onChange={(autoUpdate) => onSettings({ ...settings, autoUpdate })} />
         </Row>
       </div>
 
       <div className="card settings-group">
-        <div className="group-label">Cleaning</div>
-        <Row index={1} title="Preview before cleaning" hint="See every move before it happens. Scheduled cleans never wait for this.">
-          <Toggle label="Preview before cleaning" checked={settings.previewBeforeClean} onChange={(v) => onSettings({ ...settings, previewBeforeClean: v })} />
+        <div className="group-label">{t("Cleaning", "סידור")}</div>
+        <Row
+          index={1}
+          title={t("Preview before cleaning", "תצוגה מקדימה לפני סידור")}
+          hint={t("See every move before it happens. Scheduled cleans never wait for this.", "רואים כל העברה לפני שהיא קורית. סידורים מתוזמנים לא מחכים לזה.")}
+        >
+          <Toggle label={t("Preview before cleaning", "תצוגה מקדימה לפני סידור")} checked={settings.previewBeforeClean} onChange={(v) => onSettings({ ...settings, previewBeforeClean: v })} />
         </Row>
-        <Row index={2} title="Folders inside the folder" hint={subfolderHint(rules.subfolderMode, rules.existingFoldersName)}>
+        <Row index={2} title={t("Folders inside the folder", "תיקיות שבתוך התיקייה")} hint={subfolderHint(rules.subfolderMode, rules.existingFoldersName)}>
           <Segmented<SubfolderMode>
             layoutId="subfolders"
             value={rules.subfolderMode}
             onChange={(subfolderMode) => setRules({ subfolderMode })}
             options={[
-              { value: "moveToExisting", label: "Group them" },
-              { value: "sortInside", label: "Sort inside" },
-              { value: "leave", label: "Leave" },
+              { value: "moveToExisting", label: t("Group them", "לקבץ אותן") },
+              { value: "sortInside", label: t("Sort inside", "לסדר בפנים") },
+              { value: "leave", label: t("Leave", "להשאיר") },
             ]}
           />
         </Row>
-        <Row index={3} title="Files with no category" hint={rules.unknownMode === "moveToOther" ? `They go into "${rules.otherFolderName}".` : "They stay where they are."}>
+        <Row
+          index={3}
+          title={t("Files with no category", "קבצים בלי קטגוריה")}
+          hint={rules.unknownMode === "moveToOther" ? t(`They go into "${rules.otherFolderName}".`, `הם עוברים ל־${iso(`"${rules.otherFolderName}"`)}.`) : t("They stay where they are.", "הם נשארים במקום.")}
+        >
           <Segmented<UnknownMode>
             layoutId="unknown"
             value={rules.unknownMode}
             onChange={(unknownMode) => setRules({ unknownMode })}
             options={[
-              { value: "moveToOther", label: "Move to Other" },
-              { value: "leave", label: "Leave" },
+              { value: "moveToOther", label: t("Move to Other", `העברה ל${iso(`"${rules.otherFolderName}"`)}`) },
+              { value: "leave", label: t("Leave", "להשאיר") },
             ]}
           />
         </Row>
         <Row
           index={4}
-          title="Files from a turned-off category"
-          hint={rules.disabledCategoryMode === "moveToOther" ? `They go into "${rules.otherFolderName}".` : "They stay where they are."}
+          title={t("Files from a turned-off category", "קבצים מקטגוריה כבויה")}
+          hint={rules.disabledCategoryMode === "moveToOther" ? t(`They go into "${rules.otherFolderName}".`, `הם עוברים ל־${iso(`"${rules.otherFolderName}"`)}.`) : t("They stay where they are.", "הם נשארים במקום.")}
         >
           <Segmented<UnknownMode>
             layoutId="disabled"
             value={rules.disabledCategoryMode}
             onChange={(disabledCategoryMode) => setRules({ disabledCategoryMode })}
             options={[
-              { value: "moveToOther", label: "Move to Other" },
-              { value: "leave", label: "Leave" },
+              { value: "moveToOther", label: t("Move to Other", `העברה ל${iso(`"${rules.otherFolderName}"`)}`) },
+              { value: "leave", label: t("Leave", "להשאיר") },
             ]}
           />
         </Row>
-        <Row index={5} title="Skip hidden and system files" hint="Keeps files like desktop.ini where Windows expects them.">
-          <Toggle label="Skip hidden and system files" checked={rules.skipHidden} onChange={(skipHidden) => setRules({ skipHidden })} />
+        <Row
+          index={5}
+          title={t("Skip hidden and system files", "לדלג על קבצים מוסתרים וקובצי מערכת")}
+          hint={t("Keeps files like desktop.ini where Windows expects them.", "משאיר קבצים כמו desktop.ini איפה ש־Windows מצפה להם.")}
+        >
+          <Toggle label={t("Skip hidden and system files", "לדלג על קבצים מוסתרים וקובצי מערכת")} checked={rules.skipHidden} onChange={(skipHidden) => setRules({ skipHidden })} />
         </Row>
       </div>
     </div>
@@ -173,10 +203,10 @@ export function SettingsScreen({ settings, onSettings, update, onUpdate, toast }
 function subfolderHint(mode: SubfolderMode, name: string) {
   switch (mode) {
     case "moveToExisting":
-      return `Each folder moves, as it is, into "${name}".`;
+      return t(`Each folder moves, as it is, into "${name}".`, `כל תיקייה עוברת כמו שהיא אל ${iso(`"${name}"`)}.`);
     case "sortInside":
-      return "Sorty looks inside folders and sorts their files too.";
+      return t("Sorty looks inside folders and sorts their files too.", "‏Sorty נכנסת לתיקיות ומסדרת גם את הקבצים שבהן.");
     default:
-      return "Folders stay exactly where they are.";
+      return t("Folders stay exactly where they are.", "התיקיות נשארות בדיוק איפה שהן.");
   }
 }

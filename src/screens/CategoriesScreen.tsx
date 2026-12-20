@@ -1,7 +1,8 @@
 import { AnimatePresence, motion, Reorder, useDragControls } from "motion/react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Category, type Settings } from "../lib/api";
-import { COLOR_NAMES, MASCOT_IDS, SHAPE_NAMES, lookFor } from "../lib/mascots";
+import { MASCOT_IDS, colorName, lookFor, shapeName } from "../lib/mascots";
+import { isHe, iso, t } from "../lib/i18n";
 import { folderNameProblem, parseExtensions, sharedWith, usedFolderNames } from "../lib/rules";
 import { Blob } from "../components/Blob";
 import { Button, Sheet, Toggle, bouncy } from "../components/ui";
@@ -36,8 +37,9 @@ export function CategoriesScreen({ settings, onSettings, toast }: Props) {
   const addNew = () => {
     const usedShapes = new Set(cats.map((c) => c.mascot));
     const mascot = MASCOT_IDS.find((m) => !usedShapes.has(m)) ?? MASCOT_IDS[cats.length % MASCOT_IDS.length];
-    let name = "New category";
-    for (let i = 2; usedFolderNames(rules).has(name.toLowerCase()); i++) name = `New category ${i}`;
+    const base = t("New category", "קטגוריה חדשה");
+    let name = base;
+    for (let i = 2; usedFolderNames(rules).has(name.toLowerCase()); i++) name = `${base} ${i}`;
     setEditing({
       kind: "category",
       isNew: true,
@@ -57,7 +59,7 @@ export function CategoriesScreen({ settings, onSettings, toast }: Props) {
       ...settings,
       rules: { ...rules, categories: d.categories, otherFolderName: d.otherFolderName, existingFoldersName: d.existingFoldersName },
     });
-    toast("Categories are back to the defaults. Folders you already sorted stay as they are.");
+    toast(t("Categories are back to the defaults. Folders you already sorted stay as they are.", "הקטגוריות חזרו לברירת המחדל. תיקיות שכבר סודרו נשארות כמו שהן."));
   };
 
   const enabledCount = cats.filter((c) => c.enabled).length;
@@ -66,17 +68,20 @@ export function CategoriesScreen({ settings, onSettings, toast }: Props) {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1 className="page-title">Categories</h1>
+          <h1 className="page-title">{t("Categories", "קטגוריות")}</h1>
           <p className="page-sub">
-            {enabledCount} of {cats.length} on. Drag to change the order: if two categories share a file type, the higher one wins.
+            {t(
+              `${enabledCount} of ${cats.length} on. Drag to change the order: if two categories share a file type, the higher one wins.`,
+              `${enabledCount} מתוך ${cats.length} פועלות. גררו כדי לשנות את הסדר: אם לשתי קטגוריות יש אותו סוג קובץ, העליונה מנצחת.`,
+            )}
           </p>
         </div>
         <div className="page-actions">
           <Button variant={confirmReset ? "secondary" : "ghost"} onClick={reset}>
-            {confirmReset ? "Tap again to reset" : "Reset to defaults"}
+            {confirmReset ? t("Tap again to reset", "לחצו שוב לאיפוס") : t("Reset to defaults", "חזרה לברירת המחדל")}
           </Button>
           <Button onClick={addNew} icon={<span className="plus">+</span>}>
-            New category
+            {t("New category", "קטגוריה חדשה")}
           </Button>
         </div>
       </div>
@@ -96,20 +101,28 @@ export function CategoriesScreen({ settings, onSettings, toast }: Props) {
       </Reorder.Group>
 
       <div className="section-head">
-        <h2>Special folders</h2>
-        <span className="section-note">Rename the folders Sorty uses for everything else.</span>
+        <h2>{t("Special folders", "תיקיות מיוחדות")}</h2>
+        <span className="section-note">{t("Rename the folders Sorty uses for everything else.", "שינוי השם של התיקיות ש־Sorty משתמשת בהן לכל השאר.")}</span>
       </div>
       <div className="cat-list">
         <SpecialRow
           mascot="cloud"
           title={rules.otherFolderName}
-          hint={rules.unknownMode === "moveToOther" ? "Files with no category" : "Not used: files with no category stay put (see Settings)"}
+          hint={
+            rules.unknownMode === "moveToOther"
+              ? t("Files with no category", "קבצים בלי קטגוריה")
+              : t("Not used: files with no category stay put (see Settings)", "לא בשימוש: קבצים בלי קטגוריה נשארים במקום (ראו הגדרות)")
+          }
           onOpen={() => setEditing({ kind: "special", which: "__other", folderName: rules.otherFolderName })}
         />
         <SpecialRow
           mascot="nest"
           title={rules.existingFoldersName}
-          hint={rules.subfolderMode === "moveToExisting" ? "Folders that were already inside" : "Not used right now (see Settings)"}
+          hint={
+            rules.subfolderMode === "moveToExisting"
+              ? t("Folders that were already inside", "תיקיות שכבר היו בפנים")
+              : t("Not used right now (see Settings)", "לא בשימוש כרגע (ראו הגדרות)")
+          }
           onOpen={() => setEditing({ kind: "special", which: "__existing", folderName: rules.existingFoldersName })}
         />
       </div>
@@ -126,7 +139,7 @@ export function CategoriesScreen({ settings, onSettings, toast }: Props) {
         onDelete={(id) => {
           saveCats(cats.filter((c) => c.id !== id));
           setEditing(null);
-          toast("Category deleted. Its folder and files stay where they are.");
+          toast(t("Category deleted. Its folder and files stay where they are.", "הקטגוריה נמחקה. התיקייה והקבצים שלה נשארים במקום."));
         }}
       />
 
@@ -185,8 +198,8 @@ function CategoryRow({
       <div
         className="drag-handle"
         onPointerDown={(e) => controls.start(e)}
-        title="Drag to reorder"
-        aria-label={`Drag ${cat.name} to reorder`}
+        title={t("Drag to reorder", "גררו כדי לשנות את הסדר")}
+        aria-label={t(`Drag ${cat.name} to reorder`, `גררו את ${cat.name} כדי לשנות את הסדר`)}
       >
         <svg width="12" height="20" viewBox="0 0 12 20">
           {[3, 10, 17].map((y) => (
@@ -203,15 +216,15 @@ function CategoryRow({
         <span className="cat-text">
           <span className="cat-name">
             {cat.name}
-            {cat.folderName !== cat.name && <span className="cat-folder">folder: {cat.folderName}</span>}
+            {cat.folderName !== cat.name && <span className="cat-folder">{t(`folder: ${cat.folderName}`, `תיקייה: ${cat.folderName}`)}</span>}
           </span>
           <span className="cat-exts">
             {cat.extensions.length === 0 ? (
-              <span className="cat-empty">No file types yet</span>
+              <span className="cat-empty">{t("No file types yet", "עוד אין סוגי קבצים")}</span>
             ) : (
               <>
                 {shown.map((e) => (
-                  <span key={e} className={`ext-mini ${shared.has(e) ? "is-shared" : ""}`} title={shared.has(e) ? `Also in ${shared.get(e)}` : undefined}>
+                  <span key={e} className={`ext-mini ${shared.has(e) ? "is-shared" : ""}`} title={shared.has(e) ? t(`Also in ${shared.get(e)}`, `גם ב־${shared.get(e)}`) : undefined}>
                     .{e}
                   </span>
                 ))}
@@ -220,10 +233,10 @@ function CategoryRow({
             )}
           </span>
         </span>
-        <span className="cat-edit">Edit</span>
+        <span className="cat-edit">{t("Edit", "עריכה")}</span>
       </button>
 
-      <Toggle label={`${cat.name} on or off`} checked={cat.enabled} onChange={onToggle} />
+      <Toggle label={t(`${cat.name} on or off`, `הפעלה או כיבוי של ${cat.name}`)} checked={cat.enabled} onChange={onToggle} />
     </Reorder.Item>
   );
 }
@@ -240,7 +253,7 @@ function SpecialRow({ mascot, title, hint, onOpen }: { mascot: string; title: st
             <span className="cat-empty">{hint}</span>
           </span>
         </span>
-        <span className="cat-edit">Rename</span>
+        <span className="cat-edit">{t("Rename", "שינוי שם")}</span>
       </button>
     </div>
   );
@@ -284,10 +297,10 @@ function CategoryEditor({
   if (!draft) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
 
   const set = (patch: Partial<Category>) => setDraft({ ...draft, ...patch });
-  const nameError = draft.name.trim() ? null : "Give it a name.";
+  const nameError = draft.name.trim() ? null : t("Give it a name.", "צריך לתת לה שם.");
+  const usedBy = used.get(draft.folderName.trim().toLowerCase());
   const folderError =
-    folderNameProblem(draft.folderName) ??
-    (used.has(draft.folderName.trim().toLowerCase()) ? `"${used.get(draft.folderName.trim().toLowerCase())}" already uses this folder name.` : null);
+    folderNameProblem(draft.folderName) ?? (usedBy ? t(`"${usedBy}" already uses this folder name.`, `${iso(`"${usedBy}"`)} כבר משתמשת בשם התיקייה הזה.`) : null);
   const others = rules.categories.filter((c) => c.id !== draft.id && c.enabled);
   // Which category really gets each shared file type: the first enabled one in list order.
   const ordered = editing?.isNew ? [...rules.categories, draft] : rules.categories.map((c) => (c.id === draft.id ? draft : c));
@@ -325,9 +338,17 @@ function CategoryEditor({
         <div className="editor-hero">
           <Blob mascot={draft.mascot} color={draft.color} size={110} pulse={pulse} mood={draft.enabled ? "happy" : "sleep"} />
           <div>
-            <h2 className="sheet-title">{editing?.isNew ? "New category" : draft.name || "Category"}</h2>
+            <h2 className="sheet-title">{editing?.isNew ? t("New category", "קטגוריה חדשה") : draft.name || t("Category", "קטגוריה")}</h2>
             <p className="sheet-sub">
-              Files go into <b>{draft.folderName.trim() || "…"}</b> inside the folder you clean.
+              {isHe() ? (
+                <>
+                  הקבצים עוברים אל <b>{draft.folderName.trim() || "…"}</b> בתוך התיקייה שמסדרים.
+                </>
+              ) : (
+                <>
+                  Files go into <b>{draft.folderName.trim() || "…"}</b> inside the folder you clean.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -335,7 +356,7 @@ function CategoryEditor({
         <div className="editor-scroll">
           <div className="field-row">
             <label className="field">
-              <span className="field-label">Name</span>
+              <span className="field-label">{t("Name", "שם")}</span>
               <input
                 className={`input ${tried && nameError ? "has-error" : ""}`}
                 value={draft.name}
@@ -347,9 +368,9 @@ function CategoryEditor({
             </label>
             <label className="field">
               <span className="field-label">
-                Folder name
+                {t("Folder name", "שם התיקייה")}
                 <button type="button" className={`link-chip ${linked ? "on" : ""}`} onClick={() => setLinked(!linked)}>
-                  {linked ? "Same as name" : "Custom"}
+                  {linked ? t("Same as name", "כמו השם") : t("Custom", "מותאם אישית")}
                 </button>
               </span>
               <input
@@ -366,14 +387,14 @@ function CategoryEditor({
           </div>
 
           <div className="field">
-            <span className="field-label">Shape</span>
+            <span className="field-label">{t("Shape", "צורה")}</span>
             <div className="picker">
               {MASCOT_IDS.map((m) => (
                 <button
                   key={m}
                   type="button"
                   className={`pick ${draft.mascot === m ? "on" : ""}`}
-                  title={SHAPE_NAMES[m]}
+                  title={shapeName(m)}
                   onClick={() => {
                     set({ mascot: m });
                     setPulse((p) => p + 1);
@@ -386,7 +407,7 @@ function CategoryEditor({
           </div>
 
           <div className="field">
-            <span className="field-label">Color</span>
+            <span className="field-label">{t("Color", "צבע")}</span>
             <div className="picker">
               {MASCOT_IDS.map((m) => {
                 const look = lookFor(m);
@@ -396,7 +417,7 @@ function CategoryEditor({
                     key={m}
                     type="button"
                     className={`swatch ${active ? "on" : ""}`}
-                    title={COLOR_NAMES[m]}
+                    title={colorName(m)}
                     style={{ background: `linear-gradient(135deg, ${look.from}, ${look.to})` }}
                     onClick={() => {
                       set({ color: m === draft.mascot ? "" : m });
@@ -409,7 +430,7 @@ function CategoryEditor({
           </div>
 
           <div className="field">
-            <span className="field-label">File types</span>
+            <span className="field-label">{t("File types", "סוגי קבצים")}</span>
             <div className="chip-input" onClick={(e) => (e.currentTarget.querySelector("input") as HTMLInputElement)?.focus()}>
               <AnimatePresence initial={false}>
                 {draft.extensions.map((e) => {
@@ -423,10 +444,10 @@ function CategoryEditor({
                       animate={{ scale: 1, opacity: 1 }}
                       exit={{ scale: 0.5, opacity: 0 }}
                       transition={bouncy}
-                      title={sharedName ? `Also in ${sharedName}` : undefined}
+                      title={sharedName ? t(`Also in ${sharedName}`, `גם ב־${sharedName}`) : undefined}
                     >
                       .{e}
-                      <button type="button" aria-label={`Remove .${e}`} onClick={() => set({ extensions: draft.extensions.filter((x) => x !== e) })}>
+                      <button type="button" aria-label={t(`Remove .${e}`, `הסרת .${e}`)} onClick={() => set({ extensions: draft.extensions.filter((x) => x !== e) })}>
                         ×
                       </button>
                     </motion.span>
@@ -436,7 +457,7 @@ function CategoryEditor({
               <input
                 className="chip-text"
                 value={extText}
-                placeholder={draft.extensions.length ? "Add more…" : "Type like .jpg, png, heic and press Enter"}
+                placeholder={draft.extensions.length ? t("Add more…", "הוספת עוד…") : t("Type like .jpg, png, heic and press Enter", "הקלידו למשל ‎.jpg, png, heic‎ ולחצו Enter")}
                 onChange={(e) => {
                   const v = e.target.value;
                   if (/[\s,;]$/.test(v)) addExts(v);
@@ -456,15 +477,23 @@ function CategoryEditor({
                 }}
               />
             </div>
-            {badExt.length > 0 && <span className="field-error">Can't use {badExt.join(", ")}. Use letters and numbers, like .jpg</span>}
+            {badExt.length > 0 && (
+              <span className="field-error">
+                {t(`Can't use ${badExt.join(", ")}. Use letters and numbers, like .jpg`, `אי אפשר להשתמש ב־${badExt.join(", ")}. השתמשו באותיות ובמספרים, כמו ‎.jpg`)}
+              </span>
+            )}
             {lost.length > 0 && (
               <span className="field-hint">
-                {lost.map((e) => `.${e} goes to ${winnerOf(e)}`).join(", ")}, because {lost.length === 1 ? "it's" : "they're"} higher in the list. Drag this category above to change that.
+                {isHe()
+                  ? `${lost.map((e) => `\u2066.${e}\u2069 הולך ל־${winnerOf(e)}`).join(", ")}, כי ${lost.length === 1 ? "הקטגוריה ההיא גבוהה" : "הקטגוריות ההן גבוהות"} יותר ברשימה. גררו את הקטגוריה הזו למעלה כדי לשנות את זה.`
+                  : `${lost.map((e) => `.${e} goes to ${winnerOf(e)}`).join(", ")}, because ${lost.length === 1 ? "it's" : "they're"} higher in the list. Drag this category above to change that.`}
               </span>
             )}
             {won.length > 0 && (
               <span className="field-hint">
-                {won.map((e) => `.${e}`).join(", ")} will come here, because this category is higher than the others that have {won.length === 1 ? "it" : "them"}.
+                {isHe()
+                  ? `${won.map((e) => `\u2066.${e}\u2069`).join(", ")} ${won.length === 1 ? "יגיע" : "יגיעו"} לכאן, כי הקטגוריה הזו גבוהה יותר מהאחרות שיש להן ${won.length === 1 ? "אותו" : "אותם"}.`
+                  : `${won.map((e) => `.${e}`).join(", ")} will come here, because this category is higher than the others that have ${won.length === 1 ? "it" : "them"}.`}
               </span>
             )}
           </div>
@@ -477,13 +506,13 @@ function CategoryEditor({
               className="footer-left"
               onClick={() => (confirmDelete ? onDelete(draft.id) : setConfirmDelete(true))}
             >
-              {confirmDelete ? "Tap again to delete" : "Delete"}
+              {confirmDelete ? t("Tap again to delete", "לחצו שוב למחיקה") : t("Delete", "מחיקה")}
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel", "ביטול")}
           </Button>
-          <Button onClick={save}>{editing?.isNew ? "Add category" : "Save"}</Button>
+          <Button onClick={save}>{editing?.isNew ? t("Add category", "הוספת קטגוריה") : t("Save", "שמירה")}</Button>
         </div>
       </div>
     </Sheet>
@@ -506,28 +535,31 @@ function SpecialEditor({
     if (editing) setValue(editing.folderName);
   }, [editing]);
   const used = usedFolderNames(settings.rules, editing?.which);
-  const error = folderNameProblem(value) ?? (used.has(value.trim().toLowerCase()) ? `"${used.get(value.trim().toLowerCase())}" already uses this folder name.` : null);
+  const usedBy = used.get(value.trim().toLowerCase());
+  const error = folderNameProblem(value) ?? (usedBy ? t(`"${usedBy}" already uses this folder name.`, `${iso(`"${usedBy}"`)} כבר משתמשת בשם התיקייה הזה.`) : null);
   const isOther = editing?.which === "__other";
   return (
     <Sheet open={!!editing} onClose={onClose} width={480}>
       <div className="editor-hero">
         <Blob mascot={isOther ? "cloud" : "nest"} size={90} watch={false} />
         <div>
-          <h2 className="sheet-title">Rename folder</h2>
-          <p className="sheet-sub">{isOther ? "Where files with no category go." : "Where folders that were already inside go."}</p>
+          <h2 className="sheet-title">{t("Rename folder", "שינוי שם התיקייה")}</h2>
+          <p className="sheet-sub">
+            {isOther ? t("Where files with no category go.", "לכאן הולכים קבצים בלי קטגוריה.") : t("Where folders that were already inside go.", "לכאן הולכות תיקיות שכבר היו בפנים.")}
+          </p>
         </div>
       </div>
       <label className="field">
-        <span className="field-label">Folder name</span>
+        <span className="field-label">{t("Folder name", "שם התיקייה")}</span>
         <input className={`input ${error ? "has-error" : ""}`} value={value} autoFocus maxLength={120} onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !error && editing && onSave(editing.which, value)} />
         {error && <span className="field-error">{error}</span>}
       </label>
       <div className="sheet-footer">
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel", "ביטול")}
         </Button>
         <Button disabled={!!error} onClick={() => editing && onSave(editing.which, value)}>
-          Save
+          {t("Save", "שמירה")}
         </Button>
       </div>
     </Sheet>

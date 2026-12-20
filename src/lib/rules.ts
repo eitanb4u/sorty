@@ -1,14 +1,16 @@
 import type { Category, SortRules } from "./api";
+import { t } from "./i18n";
 
 /** Same checks as the Rust engine (engine.rs, folder_name_problem). */
 export function folderNameProblem(name: string): string | null {
   const n = name.trim();
-  if (!n) return "Give it a folder name.";
-  if (n.length > 120) return "That folder name is too long.";
-  if (n === "." || n === ".." || n.endsWith(".")) return "A folder name can't end with a dot.";
-  if (/[<>:"/\\|?*\u0000-\u001f]/.test(n)) return 'Windows doesn\'t allow these in folder names: < > : " / \\ | ? *';
+  if (!n) return t("Give it a folder name.", "צריך לתת לתיקייה שם.");
+  if (n.length > 120) return t("That folder name is too long.", "שם התיקייה ארוך מדי.");
+  if (n === "." || n === ".." || n.endsWith(".")) return t("A folder name can't end with a dot.", "שם תיקייה לא יכול להסתיים בנקודה.");
+  if (/[<>:"/\\|?*\u0000-\u001f]/.test(n))
+    return t('Windows doesn\'t allow these in folder names: < > : " / \\ | ? *', 'Windows לא מאפשרת את התווים האלה בשמות תיקיות: < > : " / \\ | ? *');
   const stem = n.split(".")[0].toUpperCase();
-  if (["CON", "PRN", "AUX", "NUL"].includes(stem) || /^(COM|LPT)\d$/.test(stem)) return "Windows reserves that name. Try another.";
+  if (["CON", "PRN", "AUX", "NUL"].includes(stem) || /^(COM|LPT)\d$/.test(stem)) return t("Windows reserves that name. Try another.", "Windows שומרת את השם הזה לעצמה. נסו שם אחר.");
   return null;
 }
 
@@ -16,8 +18,8 @@ export function folderNameProblem(name: string): string | null {
 export function usedFolderNames(rules: SortRules, exceptId?: string): Map<string, string> {
   const used = new Map<string, string>();
   rules.categories.filter((c) => c.id !== exceptId).forEach((c) => used.set(c.folderName.trim().toLowerCase(), c.name));
-  if (exceptId !== "__other") used.set(rules.otherFolderName.trim().toLowerCase(), "Other");
-  if (exceptId !== "__existing") used.set(rules.existingFoldersName.trim().toLowerCase(), "Existing Folders");
+  if (exceptId !== "__other") used.set(rules.otherFolderName.trim().toLowerCase(), t("Other", "אחר"));
+  if (exceptId !== "__existing") used.set(rules.existingFoldersName.trim().toLowerCase(), t("Existing Folders", "תיקיות קיימות"));
   return used;
 }
 

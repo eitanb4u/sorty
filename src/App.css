@@ -29,6 +29,11 @@
   color-scheme: light;
 }
 
+/* Hebrew: Rubik, like the website. */
+:root[lang="he"] {
+  --font: "Rubik Variable", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+}
+
 :root[data-theme="dark"] {
   --bg: #0c0c0f;
   --surface: #16161b;
@@ -180,7 +185,7 @@ button {
   font-size: 15px;
   cursor: pointer;
   transition: color 0.2s ease;
-  text-align: left;
+  text-align: start;
 }
 
 .nav-item:hover {
@@ -211,7 +216,7 @@ button {
 }
 
 .nav-soon {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 11px;
   font-weight: 700;
   color: var(--text-3);
@@ -290,7 +295,7 @@ button {
   background: var(--surface-2);
   border-radius: 20px;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: transform 0.2s cubic-bezier(0.3, 1.6, 0.5, 1), box-shadow 0.2s ease;
 }
 
@@ -340,7 +345,7 @@ button {
 }
 
 .folder-chip-action {
-  margin-left: 8px;
+  margin-inline-start: 8px;
   font-size: 13px;
   font-weight: 700;
   padding: 7px 12px;
@@ -839,7 +844,7 @@ button {
 }
 
 .preview-count {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-weight: 700;
   font-size: 13px;
   padding: 3px 10px;
@@ -1082,7 +1087,7 @@ button {
   border: 0;
   background: none;
   border-radius: 18px;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1154,7 +1159,7 @@ button {
 }
 
 .cat-row .toggle {
-  margin-left: 12px;
+  margin-inline-start: 12px;
 }
 
 /* Editor sheet */
@@ -1369,7 +1374,7 @@ button {
 }
 
 .editor-footer .footer-left {
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 
 .btn-danger {
@@ -1625,7 +1630,7 @@ button {
 }
 
 .time-preview {
-  margin-left: auto;
+  margin-inline-start: auto;
   font-size: 13px;
   font-weight: 700;
   color: var(--text-2);
@@ -1780,7 +1785,7 @@ button {
   background: transparent;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -1793,7 +1798,7 @@ button {
 
 .run-crowd-blob {
   position: relative;
-  margin-right: -14px;
+  margin-inline-end: -14px;
 }
 
 .run-text {
@@ -1868,7 +1873,7 @@ button {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding-left: 118px;
+  padding-inline-start: 118px;
 }
 
 .chip {
@@ -1955,7 +1960,7 @@ button {
 }
 
 .file-reveal {
-  margin-left: auto;
+  margin-inline-start: auto;
   flex: none;
   height: 28px;
   padding: 0 12px;
@@ -2021,7 +2026,7 @@ button {
 .run-actions {
   display: flex;
   gap: 6px;
-  padding-left: 110px;
+  padding-inline-start: 110px;
 }
 
 .empty.slim {
@@ -2191,4 +2196,48 @@ button {
   font-size: 12.5px;
   color: var(--text-2);
   white-space: pre-line;
+}
+
+/* ------------------------------------------------------------------ */
+/* Right to left (Hebrew)                                              */
+/* ------------------------------------------------------------------ */
+
+/* Hover nudges point the other way. */
+:where([dir="rtl"]) .cat-edit {
+  transform: translateX(6px);
+}
+:where([dir="rtl"]) .file-reveal {
+  transform: translateX(-6px);
+}
+
+/* File names, paths and typed text keep their own direction, so
+   "C:\Users\me\Downloads" and "report.pdf" read correctly in Hebrew. */
+.folder-chip-name,
+.folder-chip-path,
+.sched-folder,
+.file-pill,
+.row-name,
+.issue-name,
+.file-name,
+.file-dest,
+.file-renamed,
+.preview-name,
+.chip,
+.problem-list li,
+.input,
+.chip-text,
+.search input {
+  unicode-bidi: plaintext;
+}
+
+/* File types like .jpg always read left to right. */
+.ext-chip,
+.ext-mini {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Times read the same way in both languages: 22:30. */
+.time-picker {
+  direction: ltr;
 }

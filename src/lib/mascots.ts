@@ -1,3 +1,5 @@
+import { isHe } from "./i18n";
+
 /**
  * The blob mascots. Every category gets one: a soft 3D gradient blob with a
  * face. Shapes are generated from a few numbers so new mascots are cheap.
@@ -37,7 +39,7 @@ export const MASCOTS: Record<string, MascotLook> = {
 export const MASCOT_IDS = Object.keys(MASCOTS);
 
 /** Names shown in the pickers. Shapes and colors can be mixed freely. */
-export const SHAPE_NAMES: Record<string, string> = {
+export const SHAPE_NAMES_EN: Record<string, string> = {
   bloom: "Flower",
   ember: "Cushion",
   sprout: "Ball",
@@ -50,7 +52,7 @@ export const SHAPE_NAMES: Record<string, string> = {
   nest: "Loaf",
 };
 
-export const COLOR_NAMES: Record<string, string> = {
+export const COLOR_NAMES_EN: Record<string, string> = {
   bloom: "Bubblegum",
   ember: "Sunset",
   sprout: "Lime",
@@ -62,6 +64,35 @@ export const COLOR_NAMES: Record<string, string> = {
   cloud: "Silver",
   nest: "Honey",
 };
+
+const SHAPE_NAMES_HE: Record<string, string> = {
+  bloom: "פרח",
+  ember: "כרית",
+  sprout: "כדור",
+  wave: "שעועית",
+  echo: "גלגל שיניים",
+  pebble: "חלוק נחל",
+  mint: "קובייה",
+  pixel: "כוכב",
+  cloud: "פוף",
+  nest: "כיכר",
+};
+
+const COLOR_NAMES_HE: Record<string, string> = {
+  bloom: "מסטיק",
+  ember: "שקיעה",
+  sprout: "ליים",
+  wave: "אוקיינוס",
+  echo: "לבנדר",
+  pebble: "משמש",
+  mint: "אקווה",
+  pixel: "אינדיגו",
+  cloud: "כסף",
+  nest: "דבש",
+};
+
+export const shapeName = (id: string) => (isHe() ? SHAPE_NAMES_HE : SHAPE_NAMES_EN)[id];
+export const colorName = (id: string) => (isHe() ? COLOR_NAMES_HE : COLOR_NAMES_EN)[id];
 
 /** The look for a shape, optionally painted with another mascot's colors. */
 export function lookFor(id: string, color?: string): MascotLook {

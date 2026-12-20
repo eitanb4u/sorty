@@ -8,6 +8,26 @@ import type { Plan, PlannedMove, RunReport, Settings } from "../lib/api";
 
 const FOLDER = "C:\\Users\\demo\\Downloads";
 
+// ?lang=he shows Sorty in Hebrew. ?switch shows the one-time "rename your
+// folders" screen (folders still in English, app in Hebrew).
+const params = new URLSearchParams(location.search);
+const LANG = params.get("lang") === "he" ? "he" : "en";
+const SWITCH = params.has("switch");
+const HE = LANG === "he" && !SWITCH;
+const HE_NAMES: Record<string, string> = {
+  images: "תמונות",
+  pdfs: "PDF",
+  documents: "מסמכים",
+  videos: "סרטונים",
+  audio: "מוזיקה ושמע",
+  archives: "קבצים דחוסים",
+  installers: "קובצי התקנה",
+  code: "קוד",
+  __other: "אחר",
+  __existing: "תיקיות קיימות",
+};
+const say = (en: string, he: string) => (LANG === "he" ? he : en);
+
 const files: [string, string, number, boolean?][] = [
   ["beach.jpg", "images", 2_400_000, true],
   ["IMG_2041.PNG", "images", 3_100_000],
@@ -41,6 +61,9 @@ const names: Record<string, [string, string]> = {
   __existing: ["Existing Folders", "nest"],
 };
 
+if (HE) for (const id of Object.keys(names)) names[id] = [HE_NAMES[id], names[id][1]];
+const folderOf = (bucket: string) => names[bucket][0];
+
 let sorted = false;
 
 function plan(): Plan {
@@ -56,7 +79,7 @@ function plan(): Plan {
           conflict: !!clash,
           size,
         })),
-        { source: `${FOLDER}\\Trip photos`, fileName: "Trip photos", isDir: true, bucket: "__existing", destDir: `${FOLDER}\\Existing Folders`, conflict: false, size: 0 },
+        { source: `${FOLDER}\\Trip photos`, fileName: "Trip photos", isDir: true, bucket: "__existing", destDir: `${FOLDER}\\${folderOf("__existing")}`, conflict: false, size: 0 },
       ];
   const buckets = Object.entries(names).map(([id, [name, mascot]]) => ({
     id,
@@ -71,7 +94,7 @@ function plan(): Plan {
     folder: FOLDER,
     moves,
     buckets,
-    leftAlone: sorted ? [] : [{ path: `${FOLDER}\\movie.mkv.crdownload`, reason: "Still downloading" }],
+    leftAlone: sorted ? [] : [{ path: `${FOLDER}\\movie.mkv.crdownload`, reason: say("Still downloading", "עדיין בהורדה") }],
     conflicts: moves.filter((m) => m.conflict).length,
   };
 }
@@ -81,9 +104,9 @@ let settings: Settings | null = null;
 /** A few past cleans so the History page has something to show. */
 function sampleHistory(): RunReport[] {
   const day = 86_400_000;
-  const mv = (name: string, folder: string, bucket: string, renamed = false) => ({
+  const mv = (name: string, _folder: string, bucket: string, renamed = false) => ({
     from: `${FOLDER}\\${name}`,
-    to: `${FOLDER}\\${folder}\\${renamed ? name.replace(/(\.[^.]+)$/, " (1)$1") : name}`,
+    to: `${FOLDER}\\${folderOf(bucket)}\\${renamed ? name.replace(/(\.[^.]+)$/, " (1)$1") : name}`,
     bucket,
     isDir: false,
     renamed,
@@ -96,7 +119,7 @@ function sampleHistory(): RunReport[] {
       finishedAt: Date.now() - 2 * 3_600_000,
       scheduled: true,
       moved: [mv("beach.jpg", "Images", "images"), mv("IMG_2041.HEIC", "Images", "images"), mv("invoice-march.pdf", "PDFs", "pdfs"), mv("song.mp3", "Audio", "audio", true)],
-      skipped: [{ path: `${FOLDER}\\movie.mkv.crdownload`, reason: "Still downloading" }],
+      skipped: [{ path: `${FOLDER}\\movie.mkv.crdownload`, reason: say("Still downloading", "עדיין בהורדה") }],
       errors: [],
       createdDirs: [],
       undone: false,
@@ -108,7 +131,7 @@ function sampleHistory(): RunReport[] {
       scheduled: false,
       moved: [mv("report.docx", "Documents", "documents"), mv("budget.xlsx", "Documents", "documents"), mv("setup.exe", "Installers", "installers"), mv("photos.zip", "Archives", "archives"), mv("clip.mp4", "Videos", "videos"), mv("main.py", "Code", "code"), mv("notes.xyz", "Other", "__other")],
       skipped: [],
-      errors: [{ path: `${FOLDER}\\locked.pdf`, reason: "Another app is using this file." }],
+      errors: [{ path: `${FOLDER}\\locked.pdf`, reason: say("It's open in another app", "הוא פתוח באפליקציה אחרת") }],
       createdDirs: [],
       undone: false,
     },
@@ -153,8 +176,16 @@ export async function installMockBackend() {
   mockWindows("main");
   history = sampleHistory();
   const { defaultRules } = await import("./mockRules");
+  const rules = HE
+    ? {
+        ...defaultRules,
+        categories: defaultRules.categories.map((c) => ({ ...c, name: HE_NAMES[c.id], folderName: HE_NAMES[c.id] })),
+        otherFolderName: HE_NAMES.__other,
+        existingFoldersName: HE_NAMES.__existing,
+      }
+    : defaultRules;
   settings = {
-    rules: defaultRules,
+    rules,
     theme: "system",
     previewBeforeClean: true,
     lastFolder: FOLDER,
@@ -165,12 +196,32 @@ export async function installMockBackend() {
     startWithWindows: true,
     trayHintShown: false,
     autoUpdate: true,
+    foldersLang: HE ? "he" : "en",
   };
   mockIPC(async (cmd, args) => {
     const a = args as Record<string, unknown>;
     switch (cmd) {
       case "get_settings":
         return settings;
+      case "app_language":
+        return LANG;
+      case "folder_switch_plan":
+        if (!SWITCH || settings?.foldersLang === LANG) return null;
+        return {
+          from: "en",
+          to: LANG,
+          renames: [
+            { folder: FOLDER, from: "Images", to: "תמונות", merge: false },
+            { folder: FOLDER, from: "PDFs", to: "PDF", merge: true },
+            { folder: FOLDER, from: "Documents", to: "מסמכים", merge: false },
+            { folder: FOLDER, from: "Other", to: "אחר", merge: false },
+            { folder: "C:\\Users\\demo\\Desktop", from: "Images", to: "תמונות", merge: false },
+          ],
+        };
+      case "apply_folder_switch":
+        await new Promise((r) => setTimeout(r, 600));
+        if (settings) settings = { ...settings, foldersLang: LANG };
+        return { done: 5, failed: [], summary: say("All set.", "הכול מוכן.") };
       case "save_settings":
         settings = a.settings as Settings;
         return null;
@@ -201,7 +252,7 @@ export async function installMockBackend() {
         const r = history.find((x) => x.id === a.id);
         const pending = r?.moved.filter((m) => m.undo === "pending") ?? [];
         if (r?.id === "h4")
-          return { ready: pending.length - 1, issues: [{ path: pending[0].to, reason: "It was edited or replaced after the clean", fixable: false }], blocked: null };
+          return { ready: pending.length - 1, issues: [{ path: pending[0].to, reason: say("It was edited or replaced after the clean", "הוא נערך או הוחלף אחרי הסידור"), fixable: false }], blocked: null };
         return { ready: pending.length, issues: [], blocked: null };
       }
       case "undo_run": {
@@ -213,7 +264,7 @@ export async function installMockBackend() {
           const moved = r.moved.map((m, i) => {
             if (m.undo !== "pending") return m;
             if (r.id === "h4" && i === 0) {
-              issues.push({ path: m.to, reason: "It was edited or replaced after the clean", fixable: false });
+              issues.push({ path: m.to, reason: say("It was edited or replaced after the clean", "הוא נערך או הוחלף אחרי הסידור"), fixable: false });
               return { ...m, undo: "changed" as const };
             }
             restored++;
@@ -252,11 +303,11 @@ export async function installMockBackend() {
           nextRun: s.enabled ? Date.now() + (i + 1) * 3_600_000 * 3 : null,
           lastRun: i === 0 ? Date.now() - 86_400_000 : null,
           lastOk: true,
-          lastResult: i === 0 ? "Sorted 12 items." : "",
+          lastResult: i === 0 ? say("Sorted 12 items.", "12 פריטים סודרו.") : "",
         }));
       case "run_schedule_now":
         await new Promise((r) => setTimeout(r, 400));
-        return "Sorted 4 items.";
+        return say("Sorted 4 items.", "4 פריטים סודרו.");
       case "open_folder":
         return null;
       case "plugin:path|resolve_directory":

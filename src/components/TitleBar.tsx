@@ -1,5 +1,6 @@
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useEffect, useState } from "react";
+import { t } from "../lib/i18n";
 
 /**
  * Sorty's own title bar, replacing the Windows one. The empty area drags the
@@ -23,12 +24,12 @@ export function TitleBar() {
   return (
     <div className="titlebar" data-tauri-drag-region>
       <div className="titlebar-controls">
-        <button className="tb-btn" aria-label="Minimize" onClick={() => win().minimize()}>
+        <button className="tb-btn" aria-label={t("Minimize", "מזעור")} onClick={() => win().minimize()}>
           <svg width="10" height="10" viewBox="0 0 10 10">
             <path d="M0 5h10" stroke="currentColor" strokeWidth="1" />
           </svg>
         </button>
-        <button className="tb-btn" aria-label={maximized ? "Restore" : "Maximize"} onClick={() => win().toggleMaximize()}>
+        <button className="tb-btn" aria-label={maximized ? t("Restore", "שחזור") : t("Maximize", "הגדלה")} onClick={() => win().toggleMaximize()}>
           {maximized ? (
             <svg width="10" height="10" viewBox="0 0 10 10" fill="none">
               <rect x="0.5" y="2.5" width="7" height="7" rx="1.2" stroke="currentColor" />
@@ -40,7 +41,7 @@ export function TitleBar() {
             </svg>
           )}
         </button>
-        <button className="tb-btn tb-close" aria-label="Close" onClick={() => win().close()}>
+        <button className="tb-btn tb-close" aria-label={t("Close", "סגירה")} onClick={() => win().close()}>
           <svg width="10" height="10" viewBox="0 0 10 10">
             <path d="M0.5 0.5l9 9M9.5 0.5l-9 9" stroke="currentColor" strokeWidth="1.1" strokeLinecap="round" />
           </svg>

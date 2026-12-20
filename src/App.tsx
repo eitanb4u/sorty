@@ -10,16 +10,18 @@ import { CategoriesScreen } from "./screens/CategoriesScreen";
 import { SchedulesScreen } from "./screens/SchedulesScreen";
 import { HistoryScreen } from "./screens/HistoryScreen";
 import { UpdateCard, useUpdateStatus } from "./components/UpdateCard";
+import { FolderSwitch } from "./components/FolderSwitch";
+import { t } from "./lib/i18n";
 import "./App.css";
 
 type Page = "home" | "categories" | "schedules" | "history" | "settings";
 
 const NAV: { id: Page; label: string; icon: React.ReactNode; soon?: boolean }[] = [
-  { id: "home", label: "Home", icon: Icon.home },
-  { id: "categories", label: "Categories", icon: Icon.shapes },
-  { id: "schedules", label: "Schedules", icon: Icon.clock },
-  { id: "history", label: "History", icon: Icon.history },
-  { id: "settings", label: "Settings", icon: Icon.gear },
+  { id: "home", label: t("Home", "בית"), icon: Icon.home },
+  { id: "categories", label: t("Categories", "קטגוריות"), icon: Icon.shapes },
+  { id: "schedules", label: t("Schedules", "תזמונים"), icon: Icon.clock },
+  { id: "history", label: t("History", "היסטוריה"), icon: Icon.history },
+  { id: "settings", label: t("Settings", "הגדרות"), icon: Icon.gear },
 ];
 
 function useResolvedTheme(theme: Settings["theme"] | undefined) {
@@ -37,7 +39,10 @@ function useResolvedTheme(theme: Settings["theme"] | undefined) {
 
 export default function App() {
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [page, setPage] = useState<Page>("home");
+  // Development preview only: ?page=history opens that page first.
+  const [page, setPage] = useState<Page>(
+    () => ((import.meta.env.DEV && new URLSearchParams(location.search).get("page")) as Page) || "home",
+  );
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const toastTimer = useRef<number>(0);
   const [update, setUpdate] = useUpdateStatus();
@@ -58,7 +63,7 @@ export default function App() {
       setSettings(s);
       api.saveSettings(s).catch((e) => {
         // The engine refused these settings: show why and go back to what is saved.
-        toast(`Couldn't save: ${e}`);
+        toast(t(`Couldn't save: ${e}`, `השמירה לא הצליחה: ${e}`));
         api.getSettings().then(setSettings);
       });
     },
@@ -81,12 +86,15 @@ export default function App() {
               {page === n.id && <motion.span layoutId="nav-pill" className="nav-pill" transition={snappy} />}
               <span className="nav-icon">{n.icon}</span>
               <span className="nav-label">{n.label}</span>
-              {n.soon && <span className="nav-soon">Soon</span>}
+              {n.soon && <span className="nav-soon">{t("Soon", "בקרוב")}</span>}
             </button>
           ))}
         </nav>
         <UpdateCard status={update} toast={toast} />
-        <div className="sidebar-foot">Free & open source{update?.current ? ` · v${update.current}` : ""}</div>
+        <div className="sidebar-foot">
+          {t("Free & open source", "חינמית וקוד פתוח")}
+          {update?.current ? ` · v${update.current}` : ""}
+        </div>
       </aside>
 
       <main className="main">
@@ -107,6 +115,9 @@ export default function App() {
           </motion.div>
         </AnimatePresence>
       </main>
+
+      {/* Renamed folders change the rules: load them again. */}
+      <FolderSwitch onDone={() => api.getSettings().then(setSettings)} />
 
       <AnimatePresence>
         {toastMsg && (

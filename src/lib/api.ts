@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { isHe } from "./i18n";
 
 export type SubfolderMode = "moveToExisting" | "sortInside" | "leave";
 export type UnknownMode = "moveToOther" | "leave";
@@ -61,6 +62,29 @@ export interface Settings {
   startWithWindows: boolean;
   trayHintShown: boolean;
   autoUpdate: boolean;
+  /** The language Sorty's own folder names are in. */
+  foldersLang: "en" | "he";
+}
+
+/** One folder that gets its name in the new language. */
+export interface FolderRename {
+  folder: string;
+  from: string;
+  to: string;
+  /** The new folder is already there: the contents move into it. */
+  merge: boolean;
+}
+
+export interface SwitchPlan {
+  from: "en" | "he";
+  to: "en" | "he";
+  renames: FolderRename[];
+}
+
+export interface SwitchOutcome {
+  done: number;
+  failed: Problem[];
+  summary: string;
 }
 
 export type UpdateState = "idle" | "checking" | "upToDate" | "downloading" | "ready" | "failed" | "dev";
@@ -175,6 +199,8 @@ export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   saveSettings: (settings: Settings) => invoke<void>("save_settings", { settings }),
   defaultRules: () => invoke<SortRules>("default_rules"),
+  folderSwitchPlan: () => invoke<SwitchPlan | null>("folder_switch_plan"),
+  applyFolderSwitch: () => invoke<SwitchOutcome>("apply_folder_switch"),
   scanFolder: (folder: string) => invoke<Plan>("scan_folder", { folder }),
   runClean: (
     folder: string,
@@ -201,7 +227,8 @@ export const api = {
 };
 
 export function formatBytes(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
+  const he = isHe();
+  if (bytes < 1024) return he ? `${bytes} בייט` : `${bytes} B`;
   const units = ["KB", "MB", "GB", "TB"];
   let v = bytes / 1024;
   let i = 0;
@@ -209,7 +236,9 @@ export function formatBytes(bytes: number): string {
     v /= 1024;
     i++;
   }
-  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  const text = `${v < 10 ? v.toFixed(1) : Math.round(v)} ${units[i]}`;
+  // In Hebrew, keep "6.1 MB" in this order.
+  return he ? `\u2066${text}\u2069` : text;
 }
 
 export function plural(n: number, word: string, many = `${word}s`): string {

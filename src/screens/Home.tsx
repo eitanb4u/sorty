@@ -6,7 +6,6 @@ import {
   api,
   baseName,
   formatBytes,
-  plural,
   type BucketSummary,
   type ConflictChoice,
   type Plan,
@@ -17,6 +16,7 @@ import { lookFor } from "../lib/mascots";
 import { Blob, type Mood } from "../components/Blob";
 import { Button, Count, Icon, Segmented, Sheet, bouncy, snappy } from "../components/ui";
 import { useUndo } from "../components/UndoFlow";
+import { files, folders, isHe, iso, items, t } from "../lib/i18n";
 
 type Phase = "empty" | "scanning" | "ready" | "cleaning" | "done" | "error";
 
@@ -119,7 +119,7 @@ export function Home({ settings, onSettings, toast }: Props) {
   }, [scan]);
 
   const chooseFolder = async () => {
-    const picked = await open({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: "Choose a folder for Sorty to tidy" });
+    const picked = await open({ directory: true, multiple: false, defaultPath: folder ?? undefined, title: t("Choose a folder for Sorty to tidy", "בחרו תיקייה ש־Sorty תסדר") });
     if (typeof picked !== "string") return;
     setReport(null);
     setFolder(picked);
@@ -129,7 +129,8 @@ export function Home({ settings, onSettings, toast }: Props) {
   const total = plan?.moves.length ?? 0;
   const totalBytes = useMemo(() => plan?.moves.reduce((s, m) => s + m.size, 0) ?? 0, [plan]);
   const hasFolders = plan?.moves.some((m) => m.isDir) ?? false;
-  const noun = hasFolders || report?.moved.some((m) => m.isDir) ? "item" : "file";
+  const byItems = hasFolders || !!report?.moved.some((m) => m.isDir);
+  const things = (n: number) => (byItems ? items(n) : files(n));
 
   // ---- The clean flow: preview → name clashes → run → flying files ----
 
@@ -263,43 +264,52 @@ export function Home({ settings, onSettings, toast }: Props) {
   let mood: Mood = "idle";
   switch (phase) {
     case "empty":
-      headline = "Pick a folder to tidy";
-      sub = "Sorty sorts everything in it into neat folders like Images, PDFs and Videos.";
+      headline = t("Pick a folder to tidy", "בחרו תיקייה לסידור");
+      sub = t(
+        "Sorty sorts everything in it into neat folders like Images, PDFs and Videos.",
+        "‏Sorty מסדרת את כל מה שבתוכה לתיקיות מסודרות כמו תמונות, PDF וסרטונים.",
+      );
       break;
     case "scanning":
-      headline = "Taking a look…";
-      sub = folder ? `Checking ${baseName(folder)}` : "";
+      headline = t("Taking a look…", "מסתכלים…");
+      sub = folder ? t(`Checking ${baseName(folder)}`, `בודקים את ${iso(baseName(folder))}`) : "";
       mood = "wow";
       break;
     case "error":
-      headline = "Can't tidy this one";
+      headline = t("Can't tidy this one", "אי אפשר לסדר את התיקייה הזו");
       sub = error ?? "";
       mood = "sleep";
       break;
     case "cleaning":
-      headline = "Sorting…";
-      sub = `Moving ${plural(total, noun)} into place`;
+      headline = t("Sorting…", "מסדרים…");
+      sub = t(`Moving ${things(total)} into place`, `מעבירים ${things(total)} למקום`);
       mood = "wow";
       break;
-    case "done":
-      headline = movedCount > 0 ? "All tidy!" : "Nothing moved";
-      sub =
-        movedCount > 0
-          ? `${plural(movedCount, noun)} sorted into ${plural(usedFolders, "folder")}.` + (notMoved ? ` ${plural(notMoved, "item")} stayed put.` : "")
-          : `${plural(notMoved, "item")} stayed put.`;
+    case "done": {
+      headline = movedCount > 0 ? t("All tidy!", "הכול מסודר!") : t("Nothing moved", "שום דבר לא זז");
+      const stayed = notMoved === 1 ? t("1 item stayed put.", "פריט אחד נשאר במקום.") : t(`${items(notMoved)} stayed put.`, `${items(notMoved)} נשארו במקום.`);
+      const sorted = isHe()
+        ? `${things(movedCount)} ${movedCount === 1 ? "סודר" : "סודרו"} ${usedFolders === 1 ? "לתיקייה אחת" : `ל־${usedFolders} תיקיות`}.`
+        : `${things(movedCount)} sorted into ${folders(usedFolders)}.`;
+      sub = movedCount > 0 ? sorted + (notMoved ? ` ${stayed}` : "") : stayed;
       mood = "happy";
       break;
+    }
     default:
       if (total > 0) {
-        headline = (
+        headline = isHe() ? (
           <>
-            <Count value={total} /> {total === 1 ? noun : `${noun}s`} to sort
+            {total === 1 ? (byItems ? "פריט אחד" : "קובץ אחד") : <><Count value={total} /> {byItems ? "פריטים" : "קבצים"}</>} לסידור
+          </>
+        ) : (
+          <>
+            <Count value={total} /> {byItems ? (total === 1 ? "item" : "items") : total === 1 ? "file" : "files"} to sort
           </>
         );
-        sub = `in ${baseName(folder ?? "")} · ${formatBytes(totalBytes)}`;
+        sub = t(`in ${baseName(folder ?? "")} · ${formatBytes(totalBytes)}`, `ב־${iso(baseName(folder ?? ""))} · ${formatBytes(totalBytes)}`);
       } else {
-        headline = "Already tidy";
-        sub = `Nothing to sort in ${baseName(folder ?? "")} right now.`;
+        headline = t("Already tidy", "כבר מסודר");
+        sub = t(`Nothing to sort in ${baseName(folder ?? "")} right now.`, `אין כרגע מה לסדר ב־${iso(baseName(folder ?? ""))}.`);
         mood = "sleep";
       }
   }
@@ -314,10 +324,10 @@ export function Home({ settings, onSettings, toast }: Props) {
           <button className="folder-chip" onClick={chooseFolder} disabled={phase === "cleaning"} title={folder ?? undefined}>
             <span className="folder-chip-icon">{Icon.folder}</span>
             <span className="folder-chip-text">
-              <span className="folder-chip-name">{folder ? baseName(folder) : "No folder yet"}</span>
-              <span className="folder-chip-path">{folder ?? "Choose one to start"}</span>
+              <span className="folder-chip-name">{folder ? baseName(folder) : t("No folder yet", "עוד אין תיקייה")}</span>
+              <span className="folder-chip-path">{folder ?? t("Choose one to start", "בחרו אחת כדי להתחיל")}</span>
             </span>
-            <span className="folder-chip-action">Change</span>
+            <span className="folder-chip-action">{t("Change", "החלפה")}</span>
           </button>
 
           <AnimatePresence mode="wait">
@@ -338,21 +348,21 @@ export function Home({ settings, onSettings, toast }: Props) {
               <>
                 {movedCount > 0 && (
                   <Button size="lg" icon={Icon.open} onClick={() => folder && api.openFolder(folder).catch((e) => toast(String(e)))}>
-                    Open folder
+                    {t("Open folder", "פתיחת התיקייה")}
                   </Button>
                 )}
                 {movedCount > 0 && canUndo && (
                   <Button size="lg" variant="secondary" icon={Icon.undo} onClick={undo} disabled={undoing}>
-                    {undoing ? "Putting back…" : "Undo"}
+                    {undoing ? t("Putting back…", "מחזירים…") : t("Undo", "ביטול")}
                   </Button>
                 )}
                 <Button size="lg" variant="ghost" onClick={backToReady}>
-                  Done
+                  {t("Done", "סיום")}
                 </Button>
               </>
             ) : phase === "empty" || phase === "error" ? (
               <Button size="lg" icon={Icon.folder} onClick={chooseFolder}>
-                Choose folder
+                {t("Choose folder", "בחירת תיקייה")}
               </Button>
             ) : (
               <>
@@ -365,11 +375,11 @@ export function Home({ settings, onSettings, toast }: Props) {
                   onPressEnd={() => setPressing(false)}
                   className="btn-clean"
                 >
-                  {phase === "cleaning" ? "Sorting…" : total > 0 ? `Clean up` : "Nothing to clean"}
+                  {phase === "cleaning" ? t("Sorting…", "מסדרים…") : total > 0 ? t("Clean up", "סידור") : t("Nothing to clean", "אין מה לסדר")}
                 </Button>
                 {phase === "ready" && total > 0 && !settings.previewBeforeClean && (
                   <Button size="lg" variant="ghost" icon={Icon.list} onClick={() => setSheet("preview")}>
-                    See the plan
+                    {t("See the plan", "לראות את התוכנית")}
                   </Button>
                 )}
               </>
@@ -378,7 +388,9 @@ export function Home({ settings, onSettings, toast }: Props) {
 
           {leftAlone.length > 0 && phase === "ready" && (
             <button className="link-quiet" onClick={() => setSheet("leftAlone")}>
-              {plural(leftAlone.length, "item")} will stay put · why?
+              {leftAlone.length === 1
+                ? t("1 item will stay put · why?", "פריט אחד יישאר במקום · למה?")
+                : t(`${items(leftAlone.length)} will stay put · why?`, `${items(leftAlone.length)} יישארו במקום · למה?`)}
             </button>
           )}
           {phase === "done" && notMoved > 0 && report && (
@@ -400,8 +412,8 @@ export function Home({ settings, onSettings, toast }: Props) {
       </section>
 
       <div className="section-head">
-        <h2>{phase === "done" ? "Where everything went" : "Where things will go"}</h2>
-        {plan && <span className="section-note">Sorty only moves files. Nothing is ever deleted.</span>}
+        <h2>{phase === "done" ? t("Where everything went", "לאן הכול הלך") : t("Where things will go", "לאן הדברים ילכו")}</h2>
+        {plan && <span className="section-note">{t("Sorty only moves files. Nothing is ever deleted.", "‏Sorty רק מעבירה קבצים. שום דבר לא נמחק אף פעם.")}</span>}
       </div>
 
       <motion.div className="bucket-grid" layout>
@@ -442,8 +454,10 @@ export function Home({ settings, onSettings, toast }: Props) {
         onConfirm={() => run(decisions)}
       />
       <Sheet open={sheet === "leftAlone"} onClose={() => setSheet("none")}>
-        <h2 className="sheet-title">Staying put</h2>
-        <p className="sheet-sub">Sorty leaves these alone so nothing breaks. You can change most of this in Settings.</p>
+        <h2 className="sheet-title">{t("Staying put", "נשארים במקום")}</h2>
+        <p className="sheet-sub">
+          {t("Sorty leaves these alone so nothing breaks. You can change most of this in Settings.", "‏Sorty לא נוגעת באלה כדי ששום דבר לא יישבר. את רוב זה אפשר לשנות בהגדרות.")}
+        </p>
         <ul className="sheet-list">
           {leftAlone.map((l) => (
             <li key={l.path} className="sheet-row">
@@ -453,7 +467,7 @@ export function Home({ settings, onSettings, toast }: Props) {
           ))}
         </ul>
         <div className="sheet-footer">
-          <Button onClick={() => setSheet("none")}>Got it</Button>
+          <Button onClick={() => setSheet("none")}>{t("Got it", "הבנתי")}</Button>
         </div>
       </Sheet>
       {undoFlow.sheet}
@@ -503,7 +517,7 @@ function BucketCard({
       onHoverEnd={() => setHover(false)}
       onClick={() => path && showLanded && landed > 0 && api.openFolder(path).catch((e) => toast(String(e)))}
       style={{ ["--accent" as string]: look.from, cursor: showLanded && landed > 0 ? "pointer" : "default" }}
-      title={showLanded && landed > 0 ? `Open ${bucket.folderName}` : undefined}
+      title={showLanded && landed > 0 ? t(`Open ${bucket.folderName}`, `פתיחת ${iso(bucket.folderName)}`) : undefined}
     >
       <div className="bucket-blob">
         <Blob mascot={bucket.mascot} color={bucket.color} size={84} mood={mood} pulse={pulse} />
@@ -513,16 +527,17 @@ function BucketCard({
         {showLanded ? (
           landed > 0 ? (
             <span className="bucket-landed">
-              +<Count value={landed} /> sorted
+              +<Count value={landed} /> {t("sorted", "סודרו")}
             </span>
           ) : (
             <span>—</span>
           )
         ) : empty ? (
-          <span>Nothing here</span>
+          <span>{t("Nothing here", "אין כאן כלום")}</span>
         ) : (
           <span>
-            <Count value={bucket.count} /> {isFolders ? (bucket.count === 1 ? "folder" : "folders") : bucket.count === 1 ? "file" : "files"}
+            <Count value={bucket.count} />{" "}
+            {isFolders ? (bucket.count === 1 ? t("folder", "תיקייה") : t("folders", "תיקיות")) : bucket.count === 1 ? t("file", "קובץ") : t("files", "קבצים")}
             {!isFolders && ` · ${formatBytes(bucket.bytes)}`}
           </span>
         )}
@@ -563,13 +578,15 @@ function PreviewSheet({ open, plan, onClose, onConfirm }: { open: boolean; plan:
   const total = plan?.moves.length ?? 0;
   return (
     <Sheet open={open} onClose={onClose} width={600}>
-      <h2 className="sheet-title">Here's the plan</h2>
+      <h2 className="sheet-title">{t("Here's the plan", "זאת התוכנית")}</h2>
       <p className="sheet-sub">
-        {plural(total, "item")} will move into {plural(groups.length, "folder")}. Nothing is deleted, and you can undo it.
+        {isHe()
+          ? `${items(total)} ${total === 1 ? "יעבור" : "יעברו"} ${groups.length === 1 ? "לתיקייה אחת" : `ל־${groups.length} תיקיות`}. שום דבר לא נמחק, ואפשר לבטל.`
+          : `${items(total)} will move into ${folders(groups.length)}. Nothing is deleted, and you can undo it.`}
       </p>
       <div className="sheet-list">
         {groups.map((b) => {
-          const items = plan!.moves.filter((m) => m.bucket === b.id);
+          const inBucket = plan!.moves.filter((m) => m.bucket === b.id);
           return (
             <div key={b.id} className="preview-group">
               <div className="preview-head">
@@ -578,12 +595,12 @@ function PreviewSheet({ open, plan, onClose, onConfirm }: { open: boolean; plan:
                 <span className="preview-count">{b.count.toLocaleString()}</span>
               </div>
               <div className="preview-files">
-                {items.slice(0, 8).map((m) => (
+                {inBucket.slice(0, 8).map((m) => (
                   <span key={m.source} className={`file-pill ${m.conflict ? "is-clash" : ""}`} title={m.source}>
                     {m.fileName}
                   </span>
                 ))}
-                {items.length > 8 && <span className="file-more">+{(items.length - 8).toLocaleString()} more</span>}
+                {inBucket.length > 8 && <span className="file-more">{t(`+${(inBucket.length - 8).toLocaleString()} more`, `ועוד ${(inBucket.length - 8).toLocaleString()}`)}</span>}
               </div>
             </div>
           );
@@ -591,10 +608,10 @@ function PreviewSheet({ open, plan, onClose, onConfirm }: { open: boolean; plan:
       </div>
       <div className="sheet-footer">
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel", "ביטול")}
         </Button>
         <Button icon={Icon.sparkle} onClick={onConfirm}>
-          Clean up {total.toLocaleString()}
+          {t(`Clean up ${total.toLocaleString()}`, `סידור ${total.toLocaleString()}`)}
         </Button>
       </div>
     </Sheet>
@@ -621,19 +638,30 @@ function ConflictSheet({
   const renames = Object.values(decisions).filter((d) => d === "rename").length;
   const first = clashes[0]?.fileName ?? "photo.jpg";
   const dot = first.lastIndexOf(".");
-  const example = `${first} becomes ${dot > 0 ? `${first.slice(0, dot)} (1)${first.slice(dot)}` : `${first} (1)`}`;
+  const renamedEx = dot > 0 ? `${first.slice(0, dot)} (1)${first.slice(dot)}` : `${first} (1)`;
+  const example = t(`${first} becomes ${renamedEx}`, `\u2068${first}\u2069 הופך ל־\u2068${renamedEx}\u2069`);
   return (
     <Sheet open={open} onClose={onClose} width={620}>
-      <h2 className="sheet-title">{clashes.length === 1 ? "One name is taken" : `${clashes.length} names are taken`}</h2>
+      <h2 className="sheet-title">
+        {clashes.length === 1 ? t("One name is taken", "שם אחד כבר תפוס") : t(`${clashes.length} names are taken`, `${clashes.length} שמות כבר תפוסים`)}
+      </h2>
       <p className="sheet-sub">
-        A file with the same name is already in the new folder. <b>Rename</b> keeps both ({example}). <b>Skip</b> leaves it where it is.
+        {isHe() ? (
+          <>
+            בתיקייה החדשה כבר יש קובץ עם אותו שם. <b>שינוי שם</b> שומר את שניהם ({example}). <b>דילוג</b> משאיר אותו במקום.
+          </>
+        ) : (
+          <>
+            A file with the same name is already in the new folder. <b>Rename</b> keeps both ({example}). <b>Skip</b> leaves it where it is.
+          </>
+        )}
       </p>
       <div className="sheet-quick">
         <Button variant="secondary" onClick={() => setAll("rename")}>
-          Rename all
+          {t("Rename all", "שינוי שם לכולם")}
         </Button>
         <Button variant="secondary" onClick={() => setAll("skip")}>
-          Skip all
+          {t("Skip all", "דילוג על כולם")}
         </Button>
       </div>
       <ul className="sheet-list">
@@ -641,14 +669,14 @@ function ConflictSheet({
           <li key={m.source} className="sheet-row">
             <span className="row-text">
               <span className="row-name">{m.fileName}</span>
-              <span className="row-meta">into {baseName(m.destDir)}</span>
+              <span className="row-meta">{t(`into ${baseName(m.destDir)}`, `אל ${iso(baseName(m.destDir))}`)}</span>
             </span>
             <Segmented
               layoutId={`clash-${i}`}
               value={decisions[m.source] ?? "rename"}
               options={[
-                { value: "rename", label: "Rename" },
-                { value: "skip", label: "Skip" },
+                { value: "rename", label: t("Rename", "שינוי שם") },
+                { value: "skip", label: t("Skip", "דילוג") },
               ]}
               onChange={(v) => setDecisions({ ...decisions, [m.source]: v })}
             />
@@ -657,10 +685,11 @@ function ConflictSheet({
       </ul>
       <div className="sheet-footer">
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {t("Cancel", "ביטול")}
         </Button>
         <Button icon={Icon.sparkle} onClick={onConfirm}>
-          Continue{renames ? ` · rename ${renames}` : ""}
+          {t("Continue", "המשך")}
+          {renames ? t(` · rename ${renames}`, ` · שינוי שם ל־${renames}`) : ""}
         </Button>
       </div>
     </Sheet>
@@ -673,7 +702,7 @@ function ProblemList({ report }: { report: RunReport }) {
   return (
     <div className="problems">
       <button className="link-quiet" onClick={() => setOpen(!open)}>
-        {open ? "Hide" : "See"} what stayed put
+        {open ? t("Hide what stayed put", "הסתרת מה שנשאר במקום") : t("See what stayed put", "לראות מה נשאר במקום")}
       </button>
       <AnimatePresence>
         {open && (

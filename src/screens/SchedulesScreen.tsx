@@ -2,7 +2,8 @@ import { AnimatePresence, motion, useAnimate } from "motion/react";
 import { open } from "@tauri-apps/plugin-dialog";
 import { useEffect, useRef, useState } from "react";
 import { api, baseName, type Repeat, type Schedule, type ScheduleInfo, type Settings } from "../lib/api";
-import { DAY_SHORT, clock, countdown, describe, uses12h, when } from "../lib/time";
+import { clock, countdown, dayShort, describe, uses12h, weekOrder, when, workWeek } from "../lib/time";
+import { iso, t } from "../lib/i18n";
 import { Blob } from "../components/Blob";
 import { Button, Icon, Segmented, Sheet, Toggle, bouncy } from "../components/ui";
 
@@ -50,7 +51,7 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
         id: `sched-${Date.now()}`,
         folder: settings.lastFolder ?? "",
         repeat: "daily",
-        days: [0, 1, 2, 3, 4],
+        days: workWeek(),
         hour: 22,
         minute: 0,
         enabled: true,
@@ -76,14 +77,17 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1 className="page-title">Schedules</h1>
+          <h1 className="page-title">{t("Schedules", "תזמונים")}</h1>
           <p className="page-sub">
-            Sorty tidies these folders on its own, even when the window is closed. Name clashes are renamed automatically, and you can undo the latest clean.
+            {t(
+              "Sorty tidies these folders on its own, even when the window is closed. Name clashes are renamed automatically, and you can undo the latest clean.",
+              "‏Sorty מסדרת את התיקיות האלה בעצמה, גם כשהחלון סגור. כששם כבר תפוס, השם משתנה אוטומטית, ואפשר לבטל את הסידור האחרון.",
+            )}
           </p>
         </div>
         <div className="page-actions">
           <Button onClick={addNew} icon={<span className="plus">+</span>}>
-            New schedule
+            {t("New schedule", "תזמון חדש")}
           </Button>
         </div>
       </div>
@@ -91,10 +95,10 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
       {schedules.length === 0 ? (
         <motion.div className="empty card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={bouncy}>
           <Blob mascot="wave" size={130} mood="sleep" />
-          <h2>No schedules yet</h2>
-          <p>For example: tidy Downloads every day at {clock(22, 0)}.</p>
+          <h2>{t("No schedules yet", "עוד אין תזמונים")}</h2>
+          <p>{t(`For example: tidy Downloads every day at ${clock(22, 0)}.`, `לדוגמה: לסדר את ההורדות כל יום ב־${clock(22, 0)}.`)}</p>
           <Button size="lg" onClick={addNew} icon={<span className="plus">+</span>}>
-            New schedule
+            {t("New schedule", "תזמון חדש")}
           </Button>
         </motion.div>
       ) : (
@@ -118,12 +122,12 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
                     <Blob mascot={MASCOTS[i % MASCOTS.length]} size={64} mood={isRunning ? "wow" : s.enabled ? "idle" : "sleep"} watch={false} />
                     <div className="sched-title">
                       <span className="sched-folder" title={s.folder}>
-                        {s.folder ? baseName(s.folder) : "No folder"}
+                        {s.folder ? baseName(s.folder) : t("No folder", "אין תיקייה")}
                       </span>
                       <span className="sched-when">{describe(s)}</span>
                     </div>
                     <Toggle
-                      label={`${baseName(s.folder)} schedule on or off`}
+                      label={t(`${baseName(s.folder)} schedule on or off`, `הפעלה או כיבוי של התזמון של ${iso(baseName(s.folder))}`)}
                       checked={s.enabled}
                       onChange={(enabled) => save(schedules.map((x) => (x.id === s.id ? { ...x, enabled, activeSince: enabled ? Date.now() : x.activeSince } : x)))}
                     />
@@ -131,19 +135,19 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
 
                   <div className="sched-facts">
                     <div className="fact">
-                      <span className="fact-label">Next</span>
+                      <span className="fact-label">{t("Next", "הבא")}</span>
                       <span className="fact-value">
                         {s.enabled && st?.nextRun ? (
                           <>
                             {when(st.nextRun)} <span className="fact-soft">· {countdown(st.nextRun)}</span>
                           </>
                         ) : (
-                          <span className="fact-soft">Paused</span>
+                          <span className="fact-soft">{t("Paused", "מושהה")}</span>
                         )}
                       </span>
                     </div>
                     <div className="fact">
-                      <span className="fact-label">Last</span>
+                      <span className="fact-label">{t("Last", "אחרון")}</span>
                       <span className="fact-value">
                         {st?.lastRun ? (
                           <>
@@ -151,7 +155,7 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
                             {when(st.lastRun)} <span className="fact-soft">· {st.lastResult}</span>
                           </>
                         ) : (
-                          <span className="fact-soft">Hasn't run yet</span>
+                          <span className="fact-soft">{t("Hasn't run yet", "עוד לא רץ")}</span>
                         )}
                       </span>
                     </div>
@@ -159,10 +163,10 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
 
                   <div className="sched-actions">
                     <Button variant="secondary" icon={Icon.sparkle} onClick={() => runNow(s)} disabled={isRunning || !s.folder}>
-                      {isRunning ? "Sorting…" : "Run now"}
+                      {isRunning ? t("Sorting…", "מסדרים…") : t("Run now", "להריץ עכשיו")}
                     </Button>
                     <Button variant="ghost" onClick={() => setEditing({ draft: { ...s, days: [...s.days] }, isNew: false })}>
-                      Edit
+                      {t("Edit", "עריכה")}
                     </Button>
                   </div>
                 </motion.div>
@@ -175,8 +179,11 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
       <div className="tray-note">
         <span className="tray-dot" />
         {settings.startWithWindows
-          ? "Sorty starts with Windows and waits quietly in the tray, so schedules always run."
-          : "Sorty won't start with Windows (see Settings). Schedules only run while Sorty is open or in the tray."}
+          ? t("Sorty starts with Windows and waits quietly in the tray, so schedules always run.", "‏Sorty עולה עם Windows ומחכה בשקט באזור ההודעות, כך שהתזמונים תמיד רצים.")
+          : t(
+              "Sorty won't start with Windows (see Settings). Schedules only run while Sorty is open or in the tray.",
+              "‏Sorty לא תעלה עם Windows (ראו הגדרות). תזמונים רצים רק כש־Sorty פתוחה או באזור ההודעות.",
+            )}
       </div>
 
       <ScheduleEditor
@@ -186,12 +193,12 @@ export function SchedulesScreen({ settings, onSettings, toast }: Props) {
           const fresh = { ...draft, activeSince: Date.now() };
           save(isNew ? [...schedules, fresh] : schedules.map((s) => (s.id === draft.id ? fresh : s)));
           setEditing(null);
-          toast(`Scheduled: ${baseName(draft.folder)}, ${describe(draft).toLowerCase()}.`);
+          toast(t(`Scheduled: ${baseName(draft.folder)}, ${describe(draft).toLowerCase()}.`, `תוזמן: ${iso(baseName(draft.folder))}, ${describe(draft)}.`));
         }}
         onDelete={(id) => {
           save(schedules.filter((s) => s.id !== id));
           setEditing(null);
-          toast("Schedule deleted.");
+          toast(t("Schedule deleted.", "התזמון נמחק."));
         }}
       />
     </div>
@@ -226,12 +233,12 @@ function ScheduleEditor({
   const set = (patch: Partial<Schedule>) => setD({ ...d, ...patch });
 
   const pickFolder = async () => {
-    const picked = await open({ directory: true, multiple: false, defaultPath: d.folder || undefined, title: "Choose a folder to tidy on a schedule" });
+    const picked = await open({ directory: true, multiple: false, defaultPath: d.folder || undefined, title: t("Choose a folder to tidy on a schedule", "בחרו תיקייה לסידור מתוזמן") });
     if (typeof picked === "string") set({ folder: picked });
   };
 
   const save = async () => {
-    if (!d.folder) return setFolderError("Choose a folder first.");
+    if (!d.folder) return setFolderError(t("Choose a folder first.", "קודם בחרו תיקייה."));
     if (d.repeat === "weekly" && d.days.length === 0) return;
     // Check the folder now (exists, not a system folder) so the schedule won't fail later.
     try {
@@ -250,35 +257,37 @@ function ScheduleEditor({
         <div className="editor-hero">
           <Blob mascot="wave" size={96} mood="happy" />
           <div>
-            <h2 className="sheet-title">{editing?.isNew ? "New schedule" : "Edit schedule"}</h2>
-            <p className="sheet-sub">{d.folder ? `${baseName(d.folder)}, ${describe(d).toLowerCase()}` : "Pick a folder and a time."}</p>
+            <h2 className="sheet-title">{editing?.isNew ? t("New schedule", "תזמון חדש") : t("Edit schedule", "עריכת תזמון")}</h2>
+            <p className="sheet-sub">
+              {d.folder ? t(`${baseName(d.folder)}, ${describe(d).toLowerCase()}`, `${iso(baseName(d.folder))}, ${describe(d)}`) : t("Pick a folder and a time.", "בחרו תיקייה ושעה.")}
+            </p>
           </div>
         </div>
 
         <div className="editor-scroll">
           <div className="field">
-            <span className="field-label">Folder</span>
+            <span className="field-label">{t("Folder", "תיקייה")}</span>
             <button type="button" className="folder-chip wide" onClick={pickFolder}>
               <span className="folder-chip-icon">{Icon.folder}</span>
               <span className="folder-chip-text">
-                <span className="folder-chip-name">{d.folder ? baseName(d.folder) : "Choose a folder"}</span>
-                <span className="folder-chip-path">{d.folder || "Any folder, like Downloads or Desktop"}</span>
+                <span className="folder-chip-name">{d.folder ? baseName(d.folder) : t("Choose a folder", "בחירת תיקייה")}</span>
+                <span className="folder-chip-path">{d.folder || t("Any folder, like Downloads or Desktop", "כל תיקייה, כמו הורדות או שולחן העבודה")}</span>
               </span>
-              <span className="folder-chip-action">{d.folder ? "Change" : "Choose"}</span>
+              <span className="folder-chip-action">{d.folder ? t("Change", "החלפה") : t("Choose", "בחירה")}</span>
             </button>
             {folderError && <span className="field-error">{folderError}</span>}
           </div>
 
           <div className="field">
-            <span className="field-label">Repeat</span>
+            <span className="field-label">{t("Repeat", "חזרה")}</span>
             <Segmented<Repeat>
               layoutId="repeat"
               value={d.repeat}
               onChange={(repeat) => set({ repeat })}
               options={[
-                { value: "daily", label: "Every day" },
-                { value: "weekly", label: "Some days" },
-                { value: "hourly", label: "Every hour" },
+                { value: "daily", label: t("Every day", "כל יום") },
+                { value: "weekly", label: t("Some days", "ימים מסוימים") },
+                { value: "hourly", label: t("Every hour", "כל שעה") },
               ]}
             />
           </div>
@@ -286,44 +295,44 @@ function ScheduleEditor({
           <AnimatePresence initial={false}>
             {d.repeat === "weekly" && (
               <motion.div className="field" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={bouncy}>
-                <span className="field-label">Days</span>
+                <span className="field-label">{t("Days", "ימים")}</span>
                 <div className="day-row">
-                  {DAY_SHORT.map((name, i) => (
-                    <motion.button key={name} type="button" className={`day ${d.days.includes(i) ? "on" : ""}`} onClick={() => toggleDay(i)} whileTap={{ scale: 0.88 }} transition={bouncy}>
-                      {name}
+                  {weekOrder().map((i) => (
+                    <motion.button key={i} type="button" className={`day ${d.days.includes(i) ? "on" : ""}`} onClick={() => toggleDay(i)} whileTap={{ scale: 0.88 }} transition={bouncy}>
+                      {dayShort(i)}
                     </motion.button>
                   ))}
                 </div>
-                {d.days.length === 0 && <span className="field-error">Pick at least one day.</span>}
+                {d.days.length === 0 && <span className="field-error">{t("Pick at least one day.", "בחרו לפחות יום אחד.")}</span>}
               </motion.div>
             )}
           </AnimatePresence>
 
           <div className="field">
-            <span className="field-label">{d.repeat === "hourly" ? "Minute past the hour" : "Time"}</span>
+            <span className="field-label">{d.repeat === "hourly" ? t("Minute past the hour", "דקות אחרי השעה העגולה") : t("Time", "שעה")}</span>
             <TimePicker hour={d.hour} minute={d.minute} hourly={d.repeat === "hourly"} onChange={(hour, minute) => set({ hour, minute })} />
           </div>
 
           <div className="setting-row compact">
             <div className="setting-text">
-              <div className="setting-title">Catch up if missed</div>
-              <div className="setting-hint">If the PC was off at that time, clean once when it's back on.</div>
+              <div className="setting-title">{t("Catch up if missed", "השלמה אם פוספס")}</div>
+              <div className="setting-hint">{t("If the PC was off at that time, clean once when it's back on.", "אם המחשב היה כבוי בזמן הזה, הסידור ירוץ פעם אחת כשהמחשב יידלק.")}</div>
             </div>
-            <Toggle label="Catch up if missed" checked={d.catchUp} onChange={(catchUp) => set({ catchUp })} />
+            <Toggle label={t("Catch up if missed", "השלמה אם פוספס")} checked={d.catchUp} onChange={(catchUp) => set({ catchUp })} />
           </div>
         </div>
 
         <div className="sheet-footer editor-footer">
           {!editing?.isNew && (
             <Button variant={confirmDelete ? "danger" : "ghost"} className="footer-left" onClick={() => (confirmDelete ? onDelete(d.id) : setConfirmDelete(true))}>
-              {confirmDelete ? "Tap again to delete" : "Delete"}
+              {confirmDelete ? t("Tap again to delete", "לחצו שוב למחיקה") : t("Delete", "מחיקה")}
             </Button>
           )}
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            {t("Cancel", "ביטול")}
           </Button>
           <Button onClick={save} disabled={d.repeat === "weekly" && d.days.length === 0}>
-            {editing?.isNew ? "Add schedule" : "Save"}
+            {editing?.isNew ? t("Add schedule", "הוספת תזמון") : t("Save", "שמירה")}
           </Button>
         </div>
       </div>
@@ -340,7 +349,8 @@ function ScheduleEditor({
  */
 function TimePicker({ hour, minute, hourly, onChange }: { hour: number; minute: number; hourly: boolean; onChange: (h: number, m: number) => void }) {
   const pm = hour >= 12;
-  const shownHour = uses12h ? ((hour + 11) % 12) + 1 : hour;
+  const twelve = uses12h();
+  const shownHour = twelve ? ((hour + 11) % 12) + 1 : hour;
   const stepHour = (delta: number) => onChange((hour + delta + 24) % 24, minute);
   const stepMinute = (delta: number, coarse: boolean) => {
     if (!coarse) return onChange(hour, (minute + delta + 60) % 60);
@@ -349,7 +359,7 @@ function TimePicker({ hour, minute, hourly, onChange }: { hour: number; minute: 
     onChange(hour, (next + 60) % 60);
   };
   const typeHour = (n: number) => {
-    if (uses12h) {
+    if (twelve) {
       if (n < 1 || n > 12) return false;
       onChange((n % 12) + (pm ? 12 : 0), minute);
     } else {
@@ -369,13 +379,13 @@ function TimePicker({ hour, minute, hourly, onChange }: { hour: number; minute: 
       <div className="time-picker">
         {!hourly && (
           <>
-            <Wheel value={uses12h ? String(shownHour) : String(hour).padStart(2, "0")} onStep={(d) => stepHour(d)} onType={typeHour} label="Hour" />
+            <Wheel value={twelve ? String(shownHour) : String(hour).padStart(2, "0")} onStep={(d) => stepHour(d)} onType={typeHour} label={t("Hour", "שעה")} />
             <span className="time-colon">:</span>
           </>
         )}
         {hourly && <span className="time-colon">:</span>}
-        <Wheel value={String(minute).padStart(2, "0")} onStep={stepMinute} onType={typeMinute} label="Minute" />
-        {uses12h && !hourly && (
+        <Wheel value={String(minute).padStart(2, "0")} onStep={stepMinute} onType={typeMinute} label={t("Minute", "דקה")} />
+        {twelve && !hourly && (
           <Segmented<"am" | "pm">
             layoutId="ampm"
             value={pm ? "pm" : "am"}
@@ -388,7 +398,9 @@ function TimePicker({ hour, minute, hourly, onChange }: { hour: number; minute: 
         )}
         {!hourly && <span className="time-preview">{clock(hour, minute)}</span>}
       </div>
-      <span className="time-hint">Arrows jump 5 minutes. Scroll on a number to move by 1, or click it to type.</span>
+      <span className="time-hint">
+        {t("Arrows jump 5 minutes. Scroll on a number to move by 1, or click it to type.", "החצים קופצים ב־5 דקות. גלילה על מספר מזיזה ב־1, ולחיצה עליו מאפשרת להקליד.")}
+      </span>
     </div>
   );
 }
@@ -453,10 +465,10 @@ function Wheel({
         if (/^\d$/.test(e.key)) setTyping(e.key);
       }}
     >
-      <button type="button" className="wheel-btn" aria-label={`${label} up`} onClick={() => step(1, true)}>
+      <button type="button" className="wheel-btn" aria-label={t(`${label} up`, `${label} למעלה`)} onClick={() => step(1, true)}>
         <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 9l4-4 4 4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
-      <div className="wheel-window" onClick={() => typing === null && setTyping("")} title="Click to type">
+      <div className="wheel-window" onClick={() => typing === null && setTyping("")} title={t("Click to type", "לחצו כדי להקליד")}>
         {typing !== null ? (
           <input
             className="wheel-input"
@@ -465,7 +477,7 @@ function Wheel({
             maxLength={2}
             value={typing}
             placeholder={value}
-            aria-label={`Type the ${label.toLowerCase()}`}
+            aria-label={t(`Type the ${label.toLowerCase()}`, `הקלדת ${label}`)}
             onChange={(e) => setTyping(e.target.value.replace(/\D/g, ""))}
             onBlur={() => {
               commit();
@@ -491,7 +503,7 @@ function Wheel({
           </AnimatePresence>
         )}
       </div>
-      <button type="button" className="wheel-btn" aria-label={`${label} down`} onClick={() => step(-1, true)}>
+      <button type="button" className="wheel-btn" aria-label={t(`${label} down`, `${label} למטה`)} onClick={() => step(-1, true)}>
         <svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 5l4 4 4-4" stroke="currentColor" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>
     </div>

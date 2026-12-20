@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useMemo, useState } from "react";
-import { api, baseName, plural, type HistoryEntry, type MoveRecord, type Settings } from "../lib/api";
+import { api, baseName, type HistoryEntry, type MoveRecord, type Settings } from "../lib/api";
+import { files as filesN, isHe, iso, items, locale, t } from "../lib/i18n";
 import { Blob } from "../components/Blob";
 import { Button, Icon, Segmented, bouncy } from "../components/ui";
 import { useUndo } from "../components/UndoFlow";
@@ -24,13 +25,13 @@ function dayLabel(ms: number): string {
   const d = new Date(ms);
   const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
   const diff = Math.round((start(new Date()) - start(d)) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  if (diff < 7) return d.toLocaleDateString(undefined, { weekday: "long" });
-  return d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
+  if (diff === 0) return t("Today", "היום");
+  if (diff === 1) return t("Yesterday", "אתמול");
+  if (diff < 7) return d.toLocaleDateString(locale(), { weekday: "long" });
+  return d.toLocaleDateString(locale(), { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
 }
 
-const time = (ms: number) => new Date(ms).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const time = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" });
 
 export function HistoryScreen({ settings, toast }: Props) {
   const [runs, setRuns] = useState<HistoryEntry[] | null>(null);
@@ -83,7 +84,7 @@ export function HistoryScreen({ settings, toast }: Props) {
     try {
       await api.clearHistory();
       setConfirmClear(false);
-      toast("History cleared. Your files weren't touched.");
+      toast(t("History cleared. Your files weren't touched.", "ההיסטוריה נמחקה. לא נגענו בקבצים שלכם."));
       load();
     } catch (e) {
       toast(String(e));
@@ -94,8 +95,13 @@ export function HistoryScreen({ settings, toast }: Props) {
     <div className="page">
       <div className="page-head">
         <div>
-          <h1 className="page-title">History</h1>
-          <p className="page-sub">Your last 30 cleans and where every file went. You can undo the latest clean of each folder, whether you ran it or a schedule did.</p>
+          <h1 className="page-title">{t("History", "היסטוריה")}</h1>
+          <p className="page-sub">
+            {t(
+              "Your last 30 cleans and where every file went. You can undo the latest clean of each folder, whether you ran it or a schedule did.",
+              "30 הסידורים האחרונים ולאן הלך כל קובץ. אפשר לבטל את הסידור האחרון של כל תיקייה, בין אם הפעלתם אותו בעצמכם ובין אם תזמון הפעיל אותו.",
+            )}
+          </p>
         </div>
       </div>
 
@@ -106,9 +112,14 @@ export function HistoryScreen({ settings, toast }: Props) {
               <circle cx="7" cy="7" r="4.8" stroke="currentColor" strokeWidth="1.8" fill="none" />
               <path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
             </svg>
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Where did my file go? Type its name" aria-label="Search files in history" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t("Where did my file go? Type its name", "לאן הלך הקובץ שלי? הקלידו את השם שלו")}
+              aria-label={t("Search files in history", "חיפוש קבצים בהיסטוריה")}
+            />
             {query && (
-              <button className="search-clear" aria-label="Clear search" onClick={() => setQuery("")}>
+              <button className="search-clear" aria-label={t("Clear search", "ניקוי החיפוש")} onClick={() => setQuery("")}>
                 ×
               </button>
             )}
@@ -118,9 +129,9 @@ export function HistoryScreen({ settings, toast }: Props) {
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: "All" },
-              { value: "manual", label: "Manual" },
-              { value: "scheduled", label: "Scheduled" },
+              { value: "all", label: t("All", "הכול") },
+              { value: "manual", label: t("Manual", "ידני") },
+              { value: "scheduled", label: t("Scheduled", "מתוזמן") },
             ]}
           />
         </div>
@@ -129,16 +140,20 @@ export function HistoryScreen({ settings, toast }: Props) {
       {runs && runs.length === 0 && (
         <motion.div className="empty card" initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={bouncy}>
           <Blob mascot="pebble" size={130} mood="sleep" />
-          <h2>Nothing here yet</h2>
-          <p>Every clean shows up here, with where each file went.</p>
+          <h2>{t("Nothing here yet", "עוד אין כאן כלום")}</h2>
+          <p>{t("Every clean shows up here, with where each file went.", "כל סידור יופיע כאן, עם המקום שאליו הלך כל קובץ.")}</p>
         </motion.div>
       )}
 
       {runs && runs.length > 0 && visible.length === 0 && (
         <div className="empty card slim">
           <Blob mascot="echo" size={90} mood="wow" watch={false} />
-          <h2>No matches</h2>
-          <p>{q ? `No file named like "${query.trim()}" in your history.` : "No cleans of this kind yet."}</p>
+          <h2>{t("No matches", "לא נמצא כלום")}</h2>
+          <p>
+            {q
+              ? t(`No file named like "${query.trim()}" in your history.`, `אין בהיסטוריה קובץ בשם שדומה ל־${iso(`"${query.trim()}"`)}.`)
+              : t("No cleans of this kind yet.", "עוד אין סידורים מהסוג הזה.")}
+          </p>
         </div>
       )}
 
@@ -171,11 +186,11 @@ export function HistoryScreen({ settings, toast }: Props) {
       {runs && runs.length > 0 && (
         <div className="history-foot">
           <Button variant={confirmClear ? "danger" : "ghost"} onClick={clear}>
-            {confirmClear ? "Tap again: Undo won't be possible after this" : "Clear history"}
+            {confirmClear ? t("Tap again: Undo won't be possible after this", "לחצו שוב: אחרי זה לא יהיה אפשר לבטל") : t("Clear history", "מחיקת ההיסטוריה")}
           </Button>
           {confirmClear && (
             <Button variant="ghost" onClick={() => setConfirmClear(false)}>
-              Keep it
+              {t("Keep it", "להשאיר")}
             </Button>
           )}
         </div>
@@ -256,22 +271,43 @@ function RunCard({
         </div>
         <div className="run-text">
           <div className="run-title">
-            {plural(run.moved.length, run.moved.some((m) => m.isDir) ? "item" : "file")} sorted in <b>{baseName(run.folder)}</b>
+            {(() => {
+              const n = run.moved.length;
+              const what = run.moved.some((m) => m.isDir) ? items(n) : filesN(n);
+              return isHe() ? (
+                <>
+                  {what} {n === 1 ? "סודר" : "סודרו"} ב־<b>{baseName(run.folder)}</b>
+                </>
+              ) : (
+                <>
+                  {what} sorted in <b>{baseName(run.folder)}</b>
+                </>
+              );
+            })()}
           </div>
           <div className="run-meta">
             <span>{time(run.finishedAt)}</span>
             <span className={`tag ${run.scheduled ? "tag-sched" : ""}`}>
               {run.scheduled ? Icon.clock : Icon.sparkle}
-              {run.scheduled ? "Scheduled" : "Manual"}
+              {run.scheduled ? t("Scheduled", "מתוזמן") : t("Manual", "ידני")}
             </span>
             {run.undone && (
               <span className="tag tag-undone">
                 {Icon.undo}
-                {stayedCount === 0 ? "Undone" : restoredCount === 0 ? "Couldn't undo" : `Undone, ${stayedCount} stayed`}
+                {stayedCount === 0
+                  ? t("Undone", "בוטל")
+                  : restoredCount === 0
+                    ? t("Couldn't undo", "הביטול לא הצליח")
+                    : t(`Undone, ${stayedCount} stayed`, `בוטל, ${stayedCount} נשארו`)}
               </span>
             )}
-            {partly && <span className="tag tag-undone">{Icon.undo}Partly undone</span>}
-            {left.length > 0 && <span className="run-left">{left.length} stayed put</span>}
+            {partly && (
+              <span className="tag tag-undone">
+                {Icon.undo}
+                {t("Partly undone", "בוטל חלקית")}
+              </span>
+            )}
+            {left.length > 0 && <span className="run-left">{t(`${left.length} stayed put`, left.length === 1 ? "פריט אחד נשאר במקום" : `${left.length} נשארו במקום`)}</span>}
           </div>
         </div>
         <motion.span className="run-chevron" animate={{ rotate: expanded ? 180 : 0 }} transition={bouncy} aria-hidden>
@@ -296,13 +332,13 @@ function RunCard({
                 const renamedTo = m.renamed ? baseName(m.to) : null;
                 const status =
                   m.undo === "restored"
-                    ? "put back"
+                    ? t("put back", "הוחזר")
                     : m.undo === "missing"
-                      ? "couldn't go back: moved or deleted after the clean"
+                      ? t("couldn't go back: moved or deleted after the clean", "לא חזר: הועבר או נמחק אחרי הסידור")
                       : m.undo === "changed"
-                        ? "stayed: changed after the clean"
+                        ? t("stayed: changed after the clean", "נשאר: השתנה אחרי הסידור")
                         : partly
-                          ? "not back yet"
+                          ? t("not back yet", "עוד לא חזר")
                           : null;
                 return (
                   <li key={m.from + m.to} className="file-row">
@@ -311,13 +347,13 @@ function RunCard({
                       {baseName(m.from)}
                     </span>
                     <span className="file-arrow" aria-hidden>
-                      →
+                      {isHe() ? "←" : "→"}
                     </span>
-                    <span className="file-dest">{m.undo === "restored" ? "put back" : destFolder(m)}</span>
-                    {renamedTo && m.undo !== "restored" && <span className="file-renamed">renamed to {renamedTo}</span>}
+                    <span className="file-dest">{m.undo === "restored" ? t("put back", "הוחזר") : destFolder(m)}</span>
+                    {renamedTo && m.undo !== "restored" && <span className="file-renamed">{t(`renamed to ${renamedTo}`, `השם שונה ל־${iso(renamedTo)}`)}</span>}
                     {status && m.undo !== "restored" && <span className={`file-status ${m.undo}`}>{status}</span>}
                     <button type="button" className="file-reveal" onClick={() => reveal(now)} disabled={m.undo === "missing"}>
-                      Show in folder
+                      {t("Show in folder", "הצגה בתיקייה")}
                     </button>
                   </li>
                 );
@@ -325,13 +361,13 @@ function RunCard({
             </ul>
             {files.length > shown.length && (
               <button type="button" className="show-more" onClick={() => setShowAll(true)}>
-                Show all {files.length}
+                {t(`Show all ${files.length}`, `הצגת כל ה־${files.length}`)}
               </button>
             )}
 
             {left.length > 0 && !matches && (
               <div className="left-list">
-                <div className="left-title">Stayed put</div>
+                <div className="left-title">{t("Stayed put", "נשארו במקום")}</div>
                 {left.map((p) => (
                   <div key={p.path} className="left-row">
                     <span className="file-name">{baseName(p.path)}</span>
@@ -347,14 +383,14 @@ function RunCard({
       <div className="run-actions">
         {canUndo && (
           <Button variant="secondary" icon={Icon.undo} onClick={onUndo} disabled={disabled}>
-            {undoing ? "Checking…" : partly ? "Try the rest again" : "Undo this clean"}
+            {undoing ? t("Checking…", "בודקים…") : partly ? t("Try the rest again", "לנסות שוב את השאר") : t("Undo this clean", "ביטול הסידור הזה")}
           </Button>
         )}
         <Button variant="ghost" icon={Icon.open} onClick={() => api.openFolder(run.folder).catch((e) => toast(String(e)))}>
-          Open folder
+          {t("Open folder", "פתיחת התיקייה")}
         </Button>
         <Button variant="ghost" onClick={onToggle}>
-          {expanded ? "Hide files" : "See files"}
+          {expanded ? t("Hide files", "הסתרת הקבצים") : t("See files", "הצגת הקבצים")}
         </Button>
       </div>
     </motion.article>

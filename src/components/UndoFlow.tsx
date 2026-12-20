@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, baseName, plural, type UndoCheck, type UndoReport } from "../lib/api";
+import { api, baseName, type UndoCheck, type UndoReport } from "../lib/api";
+import { isHe, iso, items, t } from "../lib/i18n";
 import { Blob } from "./Blob";
 import { Button, Icon, Sheet } from "./ui";
 
@@ -51,12 +52,18 @@ export function useUndo({ toast, onDone, onHome = false }: { toast: (msg: string
 
 function summary(r: UndoReport, onHome: boolean): string {
   const parts: string[] = [];
-  parts.push(r.restored > 0 ? `Put back ${plural(r.restored, "item")}.` : "Nothing went back.");
+  parts.push(
+    r.restored > 0
+      ? t(`Put back ${items(r.restored)}.`, r.restored === 1 ? "פריט אחד חזר למקומו." : `${items(r.restored)} חזרו למקומם.`)
+      : t("Nothing went back.", "שום דבר לא חזר."),
+  );
   // Items still waiting (fixable) plus items that can never go back.
   const fixable = r.issues.filter((i) => i.fixable).length;
   const stayed = fixable + r.leftBehind;
-  if (stayed > 0) parts.push(`${plural(stayed, "item")} stayed where ${stayed === 1 ? "it is" : "they are"}${onHome ? ", see History for why" : ""}.`);
-  else if (r.restored > 0) parts.push("Everything is where it was.");
+  if (stayed > 0) {
+    if (isHe()) parts.push(`${stayed === 1 ? "פריט אחד נשאר במקומו" : `${items(stayed)} נשארו במקומם`}${onHome ? ". הסיבה מופיעה בהיסטוריה" : ""}.`);
+    else parts.push(`${items(stayed)} stayed where ${stayed === 1 ? "it is" : "they are"}${onHome ? ", see History for why" : ""}.`);
+  } else if (r.restored > 0) parts.push(t("Everything is where it was.", "הכול חזר למקום שבו היה."));
   if (r.notes.length) parts.push(r.notes[0]);
   return parts.join(" ");
 }
@@ -71,12 +78,12 @@ function UndoSheet({ folder, check, onCancel, onConfirm, busy }: { folder: strin
         <div className="undo-hero">
           <Blob mascot="pebble" size={84} mood="sleep" watch={false} />
           <div>
-            <h2 className="sheet-title">Can't undo this clean</h2>
+            <h2 className="sheet-title">{t("Can't undo this clean", "אי אפשר לבטל את הסידור הזה")}</h2>
             <p className="sheet-sub">{check.blocked}</p>
           </div>
         </div>
         <div className="sheet-footer">
-          <Button onClick={onCancel}>OK</Button>
+          <Button onClick={onCancel}>{t("OK", "אישור")}</Button>
         </div>
       </div>
     );
@@ -87,29 +94,40 @@ function UndoSheet({ folder, check, onCancel, onConfirm, busy }: { folder: strin
       <div className="undo-hero">
         <Blob mascot="echo" size={84} mood="wow" watch={false} />
         <div>
-          <h2 className="sheet-title">{check.ready > 0 ? "Some things can't go back" : "Nothing can go back right now"}</h2>
+          <h2 className="sheet-title">
+            {check.ready > 0 ? t("Some things can't go back", "חלק מהדברים לא יכולים לחזור") : t("Nothing can go back right now", "כרגע שום דבר לא יכול לחזור")}
+          </h2>
           <p className="sheet-sub">
-            Things changed in {baseName(folder)} after this clean.{" "}
-            {check.ready > 0 ? `${plural(check.ready, "item")} can go back safely. ` : ""}
-            Sorty never overwrites or deletes anything, so the rest stays where it is.
+            {t(`Things changed in ${baseName(folder)} after this clean. `, `דברים השתנו ב־${iso(baseName(folder))} אחרי הסידור הזה. `)}
+            {check.ready > 0
+              ? t(`${items(check.ready)} can go back safely. `, check.ready === 1 ? "פריט אחד יכול לחזור בבטחה. " : `${items(check.ready)} יכולים לחזור בבטחה. `)
+              : ""}
+            {t("Sorty never overwrites or deletes anything, so the rest stays where it is.", "‏Sorty אף פעם לא דורסת או מוחקת כלום, אז השאר נשאר במקום.")}
           </p>
         </div>
       </div>
 
       <div className="undo-lists">
         {fixable.length > 0 && (
-          <IssueGroup title="Fix these, then try again" hint="Undo stays available for them." items={fixable} tone="fixable" />
+          <IssueGroup
+            title={t("Fix these, then try again", "תקנו את אלה ונסו שוב")}
+            hint={t("Undo stays available for them.", "הביטול נשאר זמין עבורם.")}
+            items={fixable}
+            tone="fixable"
+          />
         )}
-        {lost.length > 0 && <IssueGroup title="These stay where they are" hint="Sorty leaves them alone." items={lost} tone="lost" />}
+        {lost.length > 0 && (
+          <IssueGroup title={t("These stay where they are", "אלה נשארים במקומם")} hint={t("Sorty leaves them alone.", "‏Sorty לא נוגעת בהם.")} items={lost} tone="lost" />
+        )}
       </div>
 
       <div className="sheet-footer">
         <Button variant="ghost" onClick={onCancel}>
-          Cancel
+          {t("Cancel", "ביטול")}
         </Button>
         {check.ready > 0 && (
           <Button icon={Icon.undo} onClick={onConfirm} disabled={busy}>
-            {busy ? "Putting back…" : `Put back ${plural(check.ready, "item")}`}
+            {busy ? t("Putting back…", "מחזירים…") : t(`Put back ${items(check.ready)}`, `החזרת ${items(check.ready)}`)}
           </Button>
         )}
       </div>

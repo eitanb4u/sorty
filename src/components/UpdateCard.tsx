@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { api, type UpdateStatus } from "../lib/api";
 import { bouncy } from "./ui";
+import { t } from "../lib/i18n";
 
 /** Live update status from the engine. */
 export function useUpdateStatus() {
@@ -38,8 +39,8 @@ export function UpdateCard({ status, toast }: { status: UpdateStatus | null; toa
           exit={{ opacity: 0, y: 8 }}
           transition={bouncy}
         >
-          <div className="update-card-title">Sorty {status.version} is ready</div>
-          <div className="update-card-hint">Takes a few seconds. Your settings and history stay.</div>
+          <div className="update-card-title">{t(`Sorty ${status.version} is ready`, `‏Sorty ${status.version} מוכנה`)}</div>
+          <div className="update-card-hint">{t("Takes a few seconds. Your settings and history stay.", "זה לוקח כמה שניות. ההגדרות וההיסטוריה נשמרות.")}</div>
           <button
             className="btn btn-primary btn-small"
             disabled={busy}
@@ -49,7 +50,7 @@ export function UpdateCard({ status, toast }: { status: UpdateStatus | null; toa
               setBusy(false);
             }}
           >
-            {busy ? "Restarting…" : "Restart to update"}
+            {busy ? t("Restarting…", "מפעילים מחדש…") : t("Restart to update", "הפעלה מחדש לעדכון")}
           </button>
         </motion.div>
       )}
