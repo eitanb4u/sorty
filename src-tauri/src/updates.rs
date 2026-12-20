@@ -14,6 +14,7 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_notification::NotificationExt;
+use crate::i18n::{he, t};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const FIRST_CHECK_AFTER: Duration = Duration::from_secs(20);
@@ -81,7 +82,13 @@ pub async fn check(app: &AppHandle) -> UpdateStatus {
     if cfg!(debug_assertions) {
         return set(app, |s| {
             s.state = UpdateState::Dev;
-            s.message = Some("Updates work in the installed app, not in this test build.".into());
+            s.message = Some(
+                t(
+                    "Updates work in the installed app, not in this test build.",
+                    "עדכונים עובדים באפליקציה המותקנת, לא בגרסת הבדיקה הזו.",
+                )
+                .into(),
+            );
         });
     }
     {
@@ -180,8 +187,15 @@ fn after_download(app: &AppHandle, version: &str) {
         let _ = app
             .notification()
             .builder()
-            .title(format!("Sorty {version} is ready"))
-            .body("Open Sorty and press Restart to update. It only takes a few seconds.")
+            .title(if he() {
+                format!("‏Sorty {version} מוכנה")
+            } else {
+                format!("Sorty {version} is ready")
+            })
+            .body(t(
+                "Open Sorty and press Restart to update. It only takes a few seconds.",
+                "פתחו את Sorty ולחצו על \"הפעלה מחדש לעדכון\". זה לוקח רק כמה שניות.",
+            ))
             .show();
     }
 }
@@ -190,10 +204,13 @@ fn after_download(app: &AppHandle, version: &str) {
 /// starts it again.
 pub fn install(app: &AppHandle) -> Result<(), String> {
     let busy = app.state::<Busy>();
-    let _guard = busy.claim("Sorty is in the middle of a clean. Try again in a moment.")?;
+    let _guard = busy.claim(t(
+        "Sorty is in the middle of a clean. Try again in a moment.",
+        "‏Sorty באמצע סידור. נסו שוב עוד רגע.",
+    ))?;
     let ready = app.state::<Updates>().ready.lock().unwrap().take();
     let Some((update, bytes)) = ready else {
-        return Err("There's no update ready to install.".into());
+        return Err(t("There's no update ready to install.", "אין עדכון שמוכן להתקנה.").into());
     };
     update.install(bytes).map_err(|e| friendly(&e.to_string()))
 }
@@ -201,9 +218,19 @@ pub fn install(app: &AppHandle) -> Result<(), String> {
 fn friendly(e: &str) -> String {
     let lower = e.to_lowercase();
     if lower.contains("dns") || lower.contains("connect") || lower.contains("network") || lower.contains("timed out") {
-        "Couldn't reach GitHub. Check your internet connection.".into()
+        t(
+            "Couldn't reach GitHub. Check your internet connection.",
+            "אין חיבור ל־GitHub. בדקו את החיבור לאינטרנט.",
+        )
+        .into()
     } else if lower.contains("signature") {
-        "The update didn't pass the safety check, so Sorty ignored it.".into()
+        t(
+            "The update didn't pass the safety check, so Sorty ignored it.",
+            "העדכון לא עבר את בדיקת הבטיחות, ולכן Sorty התעלמה ממנו.",
+        )
+        .into()
+    } else if he() {
+        format!("לא הצלחנו לבדוק אם יש עדכונים ({e}).")
     } else {
         format!("Couldn't check for updates ({e}).")
     }

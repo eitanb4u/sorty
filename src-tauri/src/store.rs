@@ -2,6 +2,7 @@
 //! (%APPDATA%\com.sorty.app on Windows).
 
 use crate::engine::{RunReport, SortRules};
+use crate::i18n::Lang;
 use crate::scheduler::{Schedule, ScheduleState};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::collections::HashMap;
@@ -36,6 +37,10 @@ pub struct Settings {
     pub tray_hint_shown: bool,
     /// Install new versions on their own (when Sorty starts with Windows).
     pub auto_update: bool,
+    /// The language Sorty's own folder names are in. Settings saved before
+    /// Sorty spoke Hebrew have English names.
+    #[serde(default)]
+    pub folders_lang: Lang,
 }
 
 impl Default for Settings {
@@ -49,6 +54,7 @@ impl Default for Settings {
             start_with_windows: true,
             tray_hint_shown: false,
             auto_update: true,
+            folders_lang: crate::i18n::lang(),
         }
     }
 }

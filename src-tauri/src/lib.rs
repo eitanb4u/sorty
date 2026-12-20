@@ -1,9 +1,12 @@
 mod engine;
+mod i18n;
+mod relang;
 mod scheduler;
 mod store;
 mod updates;
 
 use engine::{ConflictChoice, MoveRecord, Plan, PlannedMove, RunReport, UndoReport};
+use i18n::{he, t};
 use scheduler::{Schedule, ScheduleState};
 use serde::Serialize;
 use std::collections::HashMap;
@@ -68,9 +71,74 @@ fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     Ok(())
 }
 
+/// Sorty's default categories, named in the language the folders are in now.
 #[tauri::command]
-fn default_rules() -> engine::SortRules {
-    engine::SortRules::default()
+fn default_rules(app: AppHandle) -> engine::SortRules {
+    engine::SortRules::for_lang(store::load_settings(&app).folders_lang)
+}
+
+/// "en" or "he": the language Windows shows its menus in.
+#[tauri::command]
+fn app_language() -> &'static str {
+    i18n::lang().code()
+}
+
+/// If Sorty's folder names are in another language than the app, what
+/// renaming them would do on disk. None when nothing needs to change.
+#[tauri::command]
+fn folder_switch_plan(app: AppHandle) -> Option<relang::SwitchPlan> {
+    let settings = store::load_settings(&app);
+    let to = i18n::lang();
+    if settings.folders_lang == to {
+        return None;
+    }
+    let plan = relang::plan(&settings, &store::load_history(&app), to);
+    (!plan.renames.is_empty()).then_some(plan)
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SwitchOutcome {
+    #[serde(flatten)]
+    result: relang::SwitchResult,
+    summary: String,
+}
+
+/// Rename Sorty's folders to the app's language (the user agreed).
+#[tauri::command]
+async fn apply_folder_switch(app: AppHandle, busy: State<'_, Busy>) -> Result<SwitchOutcome, String> {
+    let _guard = busy.claim(t("Sorty is busy, try again in a moment.", "‏Sorty עסוקה, נסו שוב עוד רגע."))?;
+    let app2 = app.clone();
+    let outcome = tauri::async_runtime::spawn_blocking(move || switch_folder_language(&app2))
+        .await
+        .map_err(|e| e.to_string())??;
+    let _ = app.emit("history-changed", ());
+    Ok(outcome)
+}
+
+fn switch_folder_language(app: &AppHandle) -> Result<SwitchOutcome, String> {
+    let mut settings = store::load_settings(app);
+    let mut history = store::load_history(app);
+    let result = relang::apply(&mut settings, &mut history, i18n::lang());
+    // History first: if saving settings failed, the next try finds nothing
+    // left to rename and only switches the names.
+    store::save_history(app, &history)?;
+    store::save_settings(app, &settings)?;
+    let summary = relang::summary(&result);
+    Ok(SwitchOutcome { result, summary })
+}
+
+/// At startup: when the names must change but no folder on disk has them
+/// yet, just switch the names. Otherwise the window asks first.
+fn switch_names_quietly(app: &AppHandle) {
+    let settings = store::load_settings(app);
+    let to = i18n::lang();
+    if settings.folders_lang == to {
+        return;
+    }
+    if relang::plan(&settings, &store::load_history(app), to).renames.is_empty() {
+        let _ = switch_folder_language(app);
+    }
 }
 
 #[tauri::command]
@@ -92,7 +160,7 @@ async fn run_clean(
     decisions: HashMap<String, ConflictChoice>,
     default_choice: ConflictChoice,
 ) -> Result<RunReport, String> {
-    let _guard = busy.claim("Sorty is already cleaning.")?;
+    let _guard = busy.claim(t("Sorty is already cleaning.", "‏Sorty כבר באמצע סידור."))?;
     let app2 = app.clone();
     let report = tauri::async_runtime::spawn_blocking(move || {
         let mut on_progress = |done: usize, total: usize, rec: &MoveRecord| {
@@ -155,12 +223,19 @@ fn find_undoable(history: &[RunReport], id: &str) -> Result<usize, String> {
     let index = history
         .iter()
         .position(|r| r.id == id)
-        .ok_or("That clean isn't in the history anymore.")?;
+        .ok_or(t(
+            "That clean isn't in the history anymore.",
+            "הסידור הזה כבר לא נמצא בהיסטוריה.",
+        ))?;
     if history[index].undone {
-        return Err("That clean was already undone.".into());
+        return Err(t("That clean was already undone.", "הסידור הזה כבר בוטל.").into());
     }
     if !engine::undoable_ids(history).contains(id) {
-        return Err("Only the latest clean of a folder can be undone, and a newer clean of this folder happened since.".into());
+        return Err(t(
+            "Only the latest clean of a folder can be undone, and a newer clean of this folder happened since.",
+            "אפשר לבטל רק את הסידור האחרון של כל תיקייה, ומאז היה סידור חדש יותר של התיקייה הזו.",
+        )
+        .into());
     }
     Ok(index)
 }
@@ -180,7 +255,7 @@ async fn check_undo(app: AppHandle, id: String) -> Result<engine::UndoCheck, Str
 /// `engine::undoable_ids`). Puts back what can safely go back.
 #[tauri::command]
 async fn undo_run(app: AppHandle, busy: State<'_, Busy>, id: String) -> Result<UndoReport, String> {
-    let _guard = busy.claim("Sorty is busy, try again in a moment.")?;
+    let _guard = busy.claim(t("Sorty is busy, try again in a moment.", "‏Sorty עסוקה, נסו שוב עוד רגע."))?;
     let mut history = store::load_history(&app);
     let index = find_undoable(&history, &id)?;
     let mut run = history[index].clone();
@@ -199,7 +274,7 @@ async fn undo_run(app: AppHandle, busy: State<'_, Busy>, id: String) -> Result<U
 /// Forget past cleans. Files are not touched, but Undo is no longer possible.
 #[tauri::command]
 fn clear_history(app: AppHandle, busy: State<'_, Busy>) -> Result<(), String> {
-    let _guard = busy.claim("Sorty is busy, try again in a moment.")?;
+    let _guard = busy.claim(t("Sorty is busy, try again in a moment.", "‏Sorty עסוקה, נסו שוב עוד רגע."))?;
     store::save_history(&app, &[])?;
     let _ = app.emit("history-changed", ());
     Ok(())
@@ -209,9 +284,11 @@ fn clear_history(app: AppHandle, busy: State<'_, Busy>) -> Result<(), String> {
 #[tauri::command]
 fn reveal_file(path: String) -> Result<(), String> {
     if !Path::new(&path).exists() {
-        return Err(
-            "That item isn't there anymore. It may have been moved or deleted since.".into(),
-        );
+        return Err(t(
+            "That item isn't there anymore. It may have been moved or deleted since.",
+            "הפריט הזה כבר לא שם. אולי הוא הועבר או נמחק מאז.",
+        )
+        .into());
     }
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
 }
@@ -219,7 +296,7 @@ fn reveal_file(path: String) -> Result<(), String> {
 #[tauri::command]
 fn open_folder(path: String) -> Result<(), String> {
     if !Path::new(&path).is_dir() {
-        return Err("That folder doesn't exist anymore.".into());
+        return Err(t("That folder doesn't exist anymore.", "התיקייה הזו כבר לא קיימת.").into());
     }
     tauri_plugin_opener::open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
@@ -273,7 +350,7 @@ async fn run_schedule_now(app: AppHandle, id: String) -> Result<String, String> 
         .iter()
         .find(|s| s.id == id)
         .cloned()
-        .ok_or("That schedule is gone.")?;
+        .ok_or(t("That schedule is gone.", "התזמון הזה כבר לא קיים."))?;
     tauri::async_runtime::spawn_blocking(move || run_schedule(&app, &schedule, false))
         .await
         .map_err(|e| e.to_string())?
@@ -282,7 +359,10 @@ async fn run_schedule_now(app: AppHandle, id: String) -> Result<String, String> 
 /// Run one schedule: sort with auto-rename, record it, tell the user.
 fn run_schedule(app: &AppHandle, s: &Schedule, notify: bool) -> Result<String, String> {
     let busy = app.state::<Busy>();
-    let _guard = busy.claim("Sorty is busy with another clean. Try again in a moment.")?;
+    let _guard = busy.claim(t(
+        "Sorty is busy with another clean. Try again in a moment.",
+        "‏Sorty באמצע סידור אחר. נסו שוב עוד רגע.",
+    ))?;
     let rules = store::load_settings(app).rules;
     let folder_label = Path::new(&s.folder)
         .file_name()
@@ -308,13 +388,20 @@ fn run_schedule(app: &AppHandle, s: &Schedule, notify: bool) -> Result<String, S
             }
             let moved = report.moved.len();
             let left = report.skipped.len() + report.errors.len();
-            let mut text = match moved {
-                0 => "Already tidy, nothing to sort.".to_string(),
-                1 => "Sorted 1 item.".to_string(),
-                n => format!("Sorted {n} items."),
+            let mut text = match (moved, he()) {
+                (0, false) => "Already tidy, nothing to sort.".to_string(),
+                (0, true) => "כבר מסודר, אין מה לסדר.".to_string(),
+                (1, false) => "Sorted 1 item.".to_string(),
+                (1, true) => "פריט אחד סודר.".to_string(),
+                (n, false) => format!("Sorted {n} items."),
+                (n, true) => format!("{n} פריטים סודרו."),
             };
             if left > 0 {
-                text.push_str(&format!(" {left} stayed put."));
+                text.push_str(&match (left, he()) {
+                    (1, true) => " פריט אחד נשאר במקום.".to_string(),
+                    (n, true) => format!(" {n} פריטים נשארו במקום."),
+                    (n, false) => format!(" {n} stayed put."),
+                });
             }
             (report.errors.is_empty(), text)
         }
@@ -335,15 +422,16 @@ fn run_schedule(app: &AppHandle, s: &Schedule, notify: bool) -> Result<String, S
 
     let moved = outcome.as_ref().map(|r| r.moved.len()).unwrap_or(0);
     if notify && (moved > 0 || !ok) {
-        let body = if ok {
-            format!("{summary} Open History in Sorty to see where everything went, or to undo it.")
-        } else {
-            summary.clone()
+        let body = match (ok, he()) {
+            (true, false) => format!("{summary} Open History in Sorty to see where everything went, or to undo it."),
+            (true, true) => format!("{summary} פתחו את ההיסטוריה ב־Sorty כדי לראות לאן הכול הלך, או כדי לבטל."),
+            _ => summary.clone(),
         };
-        let title = if ok {
-            format!("Sorty tidied {folder_label}")
-        } else {
-            format!("Sorty couldn't tidy {folder_label}")
+        let title = match (ok, he()) {
+            (true, false) => format!("Sorty tidied {folder_label}"),
+            (true, true) => format!("‏Sorty סידרה את {folder_label}"),
+            (false, false) => format!("Sorty couldn't tidy {folder_label}"),
+            (false, true) => format!("‏Sorty לא הצליחה לסדר את {folder_label}"),
         };
         let _ = app.notification().builder().title(title).body(body).show();
     }
@@ -418,11 +506,11 @@ fn show_main(app: &AppHandle) {
 }
 
 fn build_tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open Sorty", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", t("Open Sorty", "פתיחת Sorty"), true, None::<&str>)?;
     let quit = MenuItem::with_id(
         app,
         "quit",
-        "Quit Sorty (schedules stop)",
+        t("Quit Sorty (schedules stop)", "יציאה מ־Sorty (התזמונים ייעצרו)"),
         true,
         None::<&str>,
     )?;
@@ -468,6 +556,7 @@ pub fn run() {
         .manage(updates::Updates::default())
         .setup(|app| {
             let handle = app.handle().clone();
+            switch_names_quietly(&handle);
             build_tray(&handle)?;
 
             // Started by Windows at sign-in: stay quietly in the tray.
@@ -495,8 +584,11 @@ pub fn run() {
                     let _ = app
                         .notification()
                         .builder()
-                        .title("Sorty is still here")
-                        .body("Sorty keeps running in the tray so your schedules can run. Right-click its icon to quit.")
+                        .title(t("Sorty is still here", "‏Sorty עדיין כאן"))
+                        .body(t(
+                            "Sorty keeps running in the tray so your schedules can run. Right-click its icon to quit.",
+                            "‏Sorty ממשיכה לפעול באזור ההודעות כדי שהתזמונים ירוצו. כדי לצאת, לחצו על הסמל שלה בלחצן הימני.",
+                        ))
                         .show();
                 }
             }
@@ -505,6 +597,9 @@ pub fn run() {
             get_settings,
             save_settings,
             default_rules,
+            app_language,
+            folder_switch_plan,
+            apply_folder_switch,
             scan_folder,
             run_clean,
             check_undo,

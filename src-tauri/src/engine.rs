@@ -9,6 +9,7 @@
 //!    the user made (or auto-renaming on scheduled runs), and returns a
 //!    [`RunReport`] that records every move so the run can be undone.
 
+use crate::i18n::{Lang, he, t};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -77,7 +78,39 @@ pub struct SortRules {
     pub ignored_extensions: Vec<String>,
 }
 
-fn cat(id: &str, name: &str, mascot: &str, exts: &[&str]) -> Category {
+/// Sorty's own names for its default folders: (id, English, Hebrew).
+/// The category name and its folder name start out the same.
+pub const DEFAULT_NAMES: &[(&str, &str, &str)] = &[
+    ("images", "Images", "תמונות"),
+    ("pdfs", "PDFs", "PDF"),
+    ("documents", "Documents", "מסמכים"),
+    ("videos", "Videos", "סרטונים"),
+    ("audio", "Audio", "מוזיקה ושמע"),
+    ("archives", "Archives", "קבצים דחוסים"),
+    ("installers", "Installers", "קובצי התקנה"),
+    ("code", "Code", "קוד"),
+    (OTHER_BUCKET, "Other", "אחר"),
+    (EXISTING_BUCKET, "Existing Folders", "תיקיות קיימות"),
+];
+
+/// Sorty's default name for a category or special folder, in a language.
+pub fn default_name(id: &str, lang: Lang) -> Option<&'static str> {
+    DEFAULT_NAMES
+        .iter()
+        .find(|(i, _, _)| *i == id)
+        .map(|(_, en, he)| if lang == Lang::He { *he } else { *en })
+}
+
+/// True when `name` is Sorty's default name for `id` in any language.
+pub fn is_default_name(id: &str, name: &str) -> bool {
+    let n = name.trim();
+    [Lang::En, Lang::He]
+        .iter()
+        .any(|l| default_name(id, *l).is_some_and(|d| d.eq_ignore_ascii_case(n)))
+}
+
+fn cat(lang: Lang, id: &str, mascot: &str, exts: &[&str]) -> Category {
+    let name = default_name(id, lang).unwrap_or(id);
     Category {
         id: id.into(),
         name: name.into(),
@@ -89,21 +122,21 @@ fn cat(id: &str, name: &str, mascot: &str, exts: &[&str]) -> Category {
     }
 }
 
-pub fn default_categories() -> Vec<Category> {
+pub fn default_categories(lang: Lang) -> Vec<Category> {
     vec![
         cat(
+            lang,
             "images",
-            "Images",
             "bloom",
             &[
                 "jpg", "jpeg", "png", "gif", "bmp", "webp", "heic", "heif", "tif", "tiff", "svg",
                 "ico", "avif", "raw", "cr2", "cr3", "nef", "arw", "dng", "psd", "ai", "eps",
             ],
         ),
-        cat("pdfs", "PDFs", "ember", &["pdf"]),
+        cat(lang, "pdfs", "ember", &["pdf"]),
         cat(
+            lang,
             "documents",
-            "Documents",
             "sprout",
             &[
                 "doc", "docx", "odt", "rtf", "txt", "md", "pages", "tex", "epub", "xls", "xlsx",
@@ -111,16 +144,16 @@ pub fn default_categories() -> Vec<Category> {
             ],
         ),
         cat(
+            lang,
             "videos",
-            "Videos",
             "wave",
             &[
                 "mp4", "mov", "avi", "mkv", "wmv", "flv", "webm", "m4v", "mpg", "mpeg", "3gp",
             ],
         ),
         cat(
+            lang,
             "audio",
-            "Audio",
             "echo",
             &[
                 "mp3", "wav", "flac", "aac", "ogg", "m4a", "wma", "opus", "aiff", "aif", "mid",
@@ -128,16 +161,16 @@ pub fn default_categories() -> Vec<Category> {
             ],
         ),
         cat(
+            lang,
             "archives",
-            "Archives",
             "pebble",
             &[
                 "zip", "rar", "7z", "tar", "gz", "tgz", "bz2", "xz", "iso", "cab",
             ],
         ),
         cat(
+            lang,
             "installers",
-            "Installers",
             "mint",
             &[
                 "exe",
@@ -152,8 +185,8 @@ pub fn default_categories() -> Vec<Category> {
             ],
         ),
         cat(
+            lang,
             "code",
-            "Code",
             "pixel",
             &[
                 "js", "jsx", "ts", "tsx", "py", "html", "htm", "css", "json", "xml", "yml", "yaml",
@@ -166,13 +199,22 @@ pub fn default_categories() -> Vec<Category> {
 
 impl Default for SortRules {
     fn default() -> Self {
+        Self::for_lang(crate::i18n::lang())
+    }
+}
+
+impl SortRules {
+    /// The default rules, with folder names in the given language.
+    pub fn for_lang(lang: Lang) -> Self {
         Self {
-            categories: default_categories(),
+            categories: default_categories(lang),
             unknown_mode: UnknownMode::MoveToOther,
             disabled_category_mode: UnknownMode::MoveToOther,
-            other_folder_name: "Other".into(),
+            other_folder_name: default_name(OTHER_BUCKET, lang).unwrap_or("Other").into(),
             subfolder_mode: SubfolderMode::MoveToExisting,
-            existing_folders_name: "Existing Folders".into(),
+            existing_folders_name: default_name(EXISTING_BUCKET, lang)
+                .unwrap_or("Existing Folders")
+                .into(),
             skip_hidden: true,
             ignored_extensions: [
                 "crdownload",
@@ -201,6 +243,23 @@ impl SortRules {
             .collect();
         names.insert(self.other_folder_name.trim().to_lowercase());
         names.insert(self.existing_folders_name.trim().to_lowercase());
+        // A folder that still has Sorty's default name is Sorty's in either
+        // language. If renaming it to the new language failed (a file in it
+        // was open), it must never be swept into "Existing Folders".
+        let mut add_both = |id: &str, name: &str| {
+            if is_default_name(id, name) {
+                for l in [Lang::En, Lang::He] {
+                    if let Some(d) = default_name(id, l) {
+                        names.insert(d.to_lowercase());
+                    }
+                }
+            }
+        };
+        for c in &self.categories {
+            add_both(&c.id, &c.folder_name);
+        }
+        add_both(OTHER_BUCKET, &self.other_folder_name);
+        add_both(EXISTING_BUCKET, &self.existing_folders_name);
         names
     }
 
@@ -230,20 +289,24 @@ impl SortRules {
 pub fn folder_name_problem(name: &str) -> Option<&'static str> {
     let n = name.trim();
     if n.is_empty() {
-        return Some("needs a folder name");
+        return Some(t("needs a folder name", "חסר שם תיקייה"));
     }
     if n.len() > 120 {
-        return Some("has a folder name that is too long");
+        return Some(t("has a folder name that is too long", "שם התיקייה ארוך מדי"));
     }
     if n == "." || n == ".." || n.ends_with('.') {
-        return Some("has a folder name that can't end with a dot");
+        return Some(t(
+            "has a folder name that can't end with a dot",
+            "שם תיקייה לא יכול להסתיים בנקודה",
+        ));
     }
     if n.chars().any(|ch| {
         matches!(ch, '<' | '>' | ':' | '"' | '/' | '\\' | '|' | '?' | '*') || (ch as u32) < 32
     }) {
-        return Some(
+        return Some(t(
             r#"has a folder name with a character Windows doesn't allow (< > : " / \ | ? *)"#,
-        );
+            r#"בשם התיקייה יש תו ש־Windows לא מאפשרת (< > : " / \ | ? *)"#,
+        ));
     }
     let stem = n.split('.').next().unwrap_or("").to_ascii_uppercase();
     let reserved = ["CON", "PRN", "AUX", "NUL"];
@@ -251,7 +314,10 @@ pub fn folder_name_problem(name: &str) -> Option<&'static str> {
         && stem.len() == 4
         && stem.as_bytes()[3].is_ascii_digit();
     if reserved.contains(&stem.as_str()) || numbered {
-        return Some("has a folder name Windows reserves");
+        return Some(t(
+            "has a folder name Windows reserves",
+            "Windows שומרת את שם התיקייה הזה לעצמה",
+        ));
     }
     None
 }
@@ -262,24 +328,30 @@ pub fn validate_rules(rules: &SortRules) -> Result<(), String> {
     let mut seen: HashMap<String, String> = HashMap::new();
     let mut check = |label: &str, folder: &str| -> Result<(), String> {
         if let Some(p) = folder_name_problem(folder) {
-            return Err(format!("\"{label}\" {p}."));
+            return Err(if he() {
+                format!("\"{label}\": {p}.")
+            } else {
+                format!("\"{label}\" {p}.")
+            });
         }
         let key = folder.trim().to_lowercase();
         if let Some(other) = seen.insert(key, label.to_string()) {
-            return Err(format!(
-                "\"{label}\" and \"{other}\" use the same folder name."
-            ));
+            return Err(if he() {
+                format!("ל\"{label}\" ול\"{other}\" יש אותו שם תיקייה.")
+            } else {
+                format!("\"{label}\" and \"{other}\" use the same folder name.")
+            });
         }
         Ok(())
     };
     for c in &rules.categories {
         if c.name.trim().is_empty() {
-            return Err("Every category needs a name.".into());
+            return Err(t("Every category needs a name.", "לכל קטגוריה צריך להיות שם.").into());
         }
         check(&c.name, &c.folder_name)?;
     }
-    check("Other", &rules.other_folder_name)?;
-    check("Existing Folders", &rules.existing_folders_name)?;
+    check(t("Other", "אחר"), &rules.other_folder_name)?;
+    check(t("Existing Folders", "תיקיות קיימות"), &rules.existing_folders_name)?;
     Ok(())
 }
 
@@ -385,12 +457,22 @@ pub fn protected_reason(folder: &Path) -> Option<String> {
     };
     let target = canon(folder);
     if Path::new(&target).parent().is_none() || target.len() <= 3 {
-        return Some("Sorty can't clean a whole drive. Pick a folder inside it.".into());
+        return Some(
+            t(
+                "Sorty can't clean a whole drive. Pick a folder inside it.",
+                "‏Sorty לא יכולה לסדר כונן שלם. בחרו תיקייה בתוכו.",
+            )
+            .into(),
+        );
     }
     let env = |k: &str| std::env::var_os(k).map(|v| canon(Path::new(&v)));
     if env("USERPROFILE").as_deref() == Some(target.as_str()) {
         return Some(
-            "Sorty can't clean your whole user folder. Pick one inside it, like Downloads.".into(),
+            t(
+                "Sorty can't clean your whole user folder. Pick one inside it, like Downloads.",
+                "‏Sorty לא יכולה לסדר את כל תיקיית המשתמש. בחרו תיקייה בתוכה, כמו הורדות.",
+            )
+            .into(),
         );
     }
     for key in [
@@ -404,7 +486,11 @@ pub fn protected_reason(folder: &Path) -> Option<String> {
         if let Some(p) = env(key) {
             if target == p || target.starts_with(&format!("{p}\\")) {
                 return Some(
-                    "This is a system folder. Sorting it could break Windows or your apps.".into(),
+                    t(
+                        "This is a system folder. Sorting it could break Windows or your apps.",
+                        "זו תיקיית מערכת. סידור שלה עלול לשבש את Windows או את האפליקציות שלכם.",
+                    )
+                    .into(),
                 );
             }
         }
@@ -413,9 +499,15 @@ pub fn protected_reason(folder: &Path) -> Option<String> {
 }
 
 pub fn plan(folder: &Path, rules: &SortRules) -> Result<Plan, String> {
-    let meta = fs::metadata(folder).map_err(|e| format!("Can't open this folder: {e}"))?;
+    let meta = fs::metadata(folder).map_err(|e| {
+        if he() {
+            format!("אי אפשר לפתוח את התיקייה הזו: {e}")
+        } else {
+            format!("Can't open this folder: {e}")
+        }
+    })?;
     if !meta.is_dir() {
-        return Err("This is not a folder.".into());
+        return Err(t("This is not a folder.", "זו לא תיקייה.").into());
     }
     if let Some(reason) = protected_reason(folder) {
         return Err(reason);
@@ -452,15 +544,18 @@ pub fn plan(folder: &Path, rules: &SortRules) -> Result<Plan, String> {
         if !ext.is_empty() && ignored.contains(&ext) {
             left_alone.push(LeftAlone {
                 path: path.to_string_lossy().into(),
-                reason: "Still downloading".into(),
+                reason: t("Still downloading", "עדיין בהורדה").into(),
             });
             continue;
         }
         let category = ext_map.get(&ext);
         let mode = match category {
             Some(c) if c.enabled => None,
-            Some(_) => Some((rules.disabled_category_mode, "Its category is turned off")),
-            None => Some((rules.unknown_mode, "No matching category")),
+            Some(_) => Some((
+                rules.disabled_category_mode,
+                t("Its category is turned off", "הקטגוריה שלו כבויה"),
+            )),
+            None => Some((rules.unknown_mode, t("No matching category", "אין לו קטגוריה מתאימה"))),
         };
         let (bucket, folder_name) = match (category, mode) {
             (Some(c), None) => (c.id.clone(), c.folder_name.trim().to_string()),
@@ -602,7 +697,7 @@ fn collect(
             if top_level {
                 left_alone.push(LeftAlone {
                     path: path.to_string_lossy().into(),
-                    reason: "Hidden or system file".into(),
+                    reason: t("Hidden or system file", "קובץ מוסתר או קובץ מערכת").into(),
                 });
             }
             continue;
@@ -611,7 +706,7 @@ fn collect(
             if top_level {
                 left_alone.push(LeftAlone {
                     path: path.to_string_lossy().into(),
-                    reason: "Shortcut link".into(),
+                    reason: t("Shortcut link", "קיצור דרך").into(),
                 });
             }
             continue;
@@ -776,7 +871,7 @@ pub fn execute(
         if fs::symlink_metadata(source).is_err() {
             report.skipped.push(Problem {
                 path: m.source.clone(),
-                reason: "It's no longer there".into(),
+                reason: t("It's no longer there", "הוא כבר לא שם").into(),
             });
             continue;
         }
@@ -785,7 +880,11 @@ pub fn execute(
             if let Err(e) = fs::create_dir_all(dest_dir) {
                 report.errors.push(Problem {
                     path: m.source.clone(),
-                    reason: format!("Couldn't create the {} folder: {e}", m.dest_dir),
+                    reason: if he() {
+                        format!("לא הצלחנו ליצור את התיקייה {}: {e}", m.dest_dir)
+                    } else {
+                        format!("Couldn't create the {} folder: {e}", m.dest_dir)
+                    },
                 });
                 continue;
             }
@@ -799,7 +898,11 @@ pub fn execute(
                 ConflictChoice::Skip => {
                     report.skipped.push(Problem {
                         path: m.source.clone(),
-                        reason: "A file with this name was already there".into(),
+                        reason: t(
+                            "A file with this name was already there",
+                            "כבר היה שם קובץ עם אותו שם",
+                        )
+                        .into(),
                     });
                     continue;
                 }
@@ -837,10 +940,14 @@ pub fn execute(
     report
 }
 
-fn friendly_io_error(e: &std::io::Error) -> String {
+pub fn friendly_io_error(e: &std::io::Error) -> String {
     match e.raw_os_error() {
-        Some(32) | Some(33) => "It's open in another app".into(),
-        Some(5) => "Windows didn't allow this move (access denied)".into(),
+        Some(32) | Some(33) => t("It's open in another app", "הוא פתוח באפליקציה אחרת").into(),
+        Some(5) => t(
+            "Windows didn't allow this move (access denied)",
+            "‏Windows לא אישרה את ההעברה (אין הרשאה)",
+        )
+        .into(),
         _ => e.to_string(),
     }
 }
@@ -930,15 +1037,19 @@ fn judge(rec: &MoveRecord) -> Verdict {
     }
     if !same_as_moved(to) {
         return Verdict::Changed(if rec.is_dir {
-            "Something else is in its place now"
+            t("Something else is in its place now", "משהו אחר נמצא עכשיו במקומו")
         } else {
-            "It was edited or replaced after the clean"
+            t(
+                "It was edited or replaced after the clean",
+                "הוא נערך או הוחלף אחרי הסידור",
+            )
         });
     }
     if fs::symlink_metadata(from).is_ok() {
-        return Verdict::Blocked(
+        return Verdict::Blocked(t(
             "Something new with the same name is in its old spot. Move or rename that, then try again",
-        );
+            "במקום הישן שלו יש עכשיו משהו חדש עם אותו שם. העבירו אותו או שנו את שמו, ואז נסו שוב",
+        ));
     }
     Verdict::Ready
 }
@@ -946,11 +1057,20 @@ fn judge(rec: &MoveRecord) -> Verdict {
 fn folder_gone(report: &RunReport) -> Option<String> {
     (!Path::new(&report.folder).is_dir()).then(|| {
         let name = Path::new(&report.folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or(report.folder.clone());
-        format!("The folder \"{name}\" isn't there anymore (it was renamed, moved or deleted), so this clean can't be undone.")
+        if he() {
+            format!("התיקייה \"{name}\" כבר לא שם (שמה שונה, היא הועברה או נמחקה), ולכן אי אפשר לבטל את הסידור הזה.")
+        } else {
+            format!("The folder \"{name}\" isn't there anymore (it was renamed, moved or deleted), so this clean can't be undone.")
+        }
     })
 }
 
-const MISSING_REASON: &str = "It was moved, renamed or deleted after the clean";
+fn missing_reason() -> &'static str {
+    t(
+        "It was moved, renamed or deleted after the clean",
+        "הוא הועבר, שמו שונה או שהוא נמחק אחרי הסידור",
+    )
+}
 
 /// What Undo would do, without changing anything.
 pub fn check_undo(report: &RunReport) -> UndoCheck {
@@ -967,7 +1087,7 @@ pub fn check_undo(report: &RunReport) -> UndoCheck {
             Verdict::Ready | Verdict::AlreadyBack => check.ready += 1,
             Verdict::Missing => check.issues.push(UndoIssue {
                 path: rec.to.clone(),
-                reason: MISSING_REASON.into(),
+                reason: missing_reason().into(),
                 fixable: false,
             }),
             Verdict::Changed(r) => check.issues.push(UndoIssue {
@@ -983,7 +1103,13 @@ pub fn check_undo(report: &RunReport) -> UndoCheck {
         }
     }
     if check.ready == 0 && check.issues.is_empty() {
-        check.blocked = Some("Everything from this clean was already put back.".into());
+        check.blocked = Some(
+            t(
+                "Everything from this clean was already put back.",
+                "כל מה שהסידור הזה העביר כבר חזר למקומו.",
+            )
+            .into(),
+        );
     }
     check
 }
@@ -1016,7 +1142,7 @@ pub fn undo(report: &mut RunReport) -> Result<UndoReport, String> {
                 rec.undo = UndoState::Missing;
                 out.issues.push(UndoIssue {
                     path: rec.to.clone(),
-                    reason: MISSING_REASON.into(),
+                    reason: missing_reason().into(),
                     fixable: false,
                 });
             }
@@ -1061,9 +1187,11 @@ pub fn undo(report: &mut RunReport) -> Result<UndoReport, String> {
                 .file_name()
                 .map(|n| n.to_string_lossy().to_string())
                 .unwrap_or_default();
-            out.notes.push(format!(
-                "Kept the \"{name}\" folder because other things are in it now."
-            ));
+            out.notes.push(if he() {
+                format!("התיקייה \"{name}\" נשארה, כי יש בה עכשיו דברים אחרים.")
+            } else {
+                format!("Kept the \"{name}\" folder because other things are in it now.")
+            });
         }
     }
     out.finished = report.moved.iter().all(|r| r.undo != UndoState::Pending);
